@@ -396,6 +396,27 @@ relative to merge+rec (**higher = better**), per sample and mean. Raw:
 - The test bed is too small to decide whether the complete set matters; a 256 KB / vocab 1024
   round is the next check.
 
+### Result: are the estimated costs calibrated? Rollouts per action type (64 KB, vocab 512)
+
+`freeze_check.py --all`: at every add that is not a merge and at every replace, fork, ban that
+action, let the policy take its next choice, train both to the end. A = true advantage of the
+action in tokens of the final training encoding (> 0: it was right). 3 samples per corpus,
+action set gap+ext+fill+nest+crep. Raw: `bench/results/calibration/`.
+
+| action | forks | result |
+|---|---|---|
+| replace (constituent or unrelated), merges | 334 | A = 0 in 96% of the forks, mean within ±0.3 tokens. Which replace is taken when does not change where training ends. |
+| add gap, pycode | 18 | A = +19.5, +9.7, −27.3 per sample (right in 67%, 83%, 50%); true future cost +1, +1, +34 against estimates 11, 5, 4 |
+| add gap, prose | 7 | A = −28.5, −13.0 (right in 50%, 20%); true future cost +43, +16 against estimates 13, 1 |
+| add ext / fill | 1 / 0 | too rare to say |
+
+- **Slot value and the choice among replaces need no tuning**: banning a replace almost never
+  changes the outcome, the policy reaches the same vocabulary another way.
+- **The freeze cost is not calibrated and cannot be from this**: the true future cost of a gap
+  varies between 0 and 10x the estimate from sample to sample, and the true advantage of adding
+  a gap is scattered around zero (positive on two code samples, negative on one and on prose).
+  At this scale a gap add is close to a coin flip.
+
 ### Result: against the standard setup (`bench/standard.py`)
 
 Standard = byte-level BPE with GPT-2 pretokenization (merges stay inside words), trained with
