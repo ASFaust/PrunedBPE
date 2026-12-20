@@ -18,6 +18,7 @@
 #include <unordered_map>
 
 #include "common.h"
+#include "segment.h"
 
 namespace pbpe {
 
@@ -30,9 +31,8 @@ public:
     std::string decode(const std::vector<int32_t>& ids) const;
 
     // Shortest segmentation: the fewest tokens of the final vocabulary that cover the text
-    // (dynamic program over byte positions, O(n * longest token)). Depends on the vocabulary
-    // only, not on the order of the training ops. Ties: the longest last token, then the
-    // lowest id. Merge-only vocabularies (no templates).
+    // (segment.h). Depends on the vocabulary only, not on the order of the training ops.
+    // Merge-only vocabularies (no templates).
     std::vector<int32_t> encode_shortest(const std::string& text) const;
     std::vector<std::vector<int32_t>> encode_batch_shortest(const std::vector<std::string>& texts,
                                                             int threads) const;
@@ -73,12 +73,7 @@ private:
 
     void expand_at(tok_t t, int32_t time, std::vector<tok_t>& out) const;
 
-    // Trie over the vocabulary's byte strings (merge-only vocabularies): node 0 is the root,
-    // the children of the root are indexed directly, deeper edges are hashed by (node, byte).
-    std::array<int32_t, 256> trie_root_{};
-    std::unordered_map<uint64_t, int32_t> trie_edge_;
-    std::vector<int32_t> trie_token_;  // node -> external id of the token ending here, or -1
-    void build_trie();
+    Segmenter segmenter_;  // merge-only vocabularies: shortest segmentation
 };
 
 }  // namespace pbpe

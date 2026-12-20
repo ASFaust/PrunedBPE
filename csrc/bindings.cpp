@@ -124,6 +124,18 @@ PYBIND11_MODULE(_core, m) {
         .def("sequences", &Trainer::sequences)
         .def("verify", &Trainer::verify);
 
+    py::class_<Segmenter>(m, "Segmenter",
+                          "Shortest segmentation into a fixed vocabulary (list of bytes; empty = dead id).")
+        .def(py::init([](const std::vector<std::string>& vocab) { return Segmenter(vocab); }), "vocab"_a)
+        .def("encode", [](const Segmenter& s, const std::string& text) {
+            std::vector<int32_t> ids;
+            {
+                py::gil_scoped_release release;
+                ids = s.encode(text);
+            }
+            return py::bytes(reinterpret_cast<const char*>(ids.data()), ids.size() * sizeof(int32_t));
+        }, "data"_a, "Token ids as raw int32 (native byte order): use numpy.frombuffer or array('i').");
+
     py::class_<Encoder>(m, "Encoder")
         .def(py::init([](const std::vector<OpTuple>& ops) { return Encoder(ops_from_py(ops)); }), "ops"_a)
         .def("encode", &Encoder::encode, "data"_a, py::call_guard<py::gil_scoped_release>())
