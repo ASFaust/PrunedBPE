@@ -12,7 +12,7 @@ authors = [{ name = "Andreas Faust" }]
 dependencies = []
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "pybind11>=2.12", "setuptools>=64"]  # pybind11: for setup.py build_ext
 bench = ["tokenizers", "pyarrow", "huggingface_hub"]
 
 [tool.setuptools]
