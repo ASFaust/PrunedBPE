@@ -3,3 +3,7 @@ prose: train 64 KB, val 64 KB, vocab 512, sample 4, 32 chunks  (val bytes/token,
 merge                          val 2.057  train 2.102  live {'merge': 256}  adds 256 replaces 0  [23s]
 merge+rec                      val 2.068  train 2.117  live {'merge': 256}  adds 256 replaces 30  [149s]
 merge+rec+df2                  val 2.068  train 2.117  live {'merge': 256}  adds 256 replaces 30  [153s]
+merge+rec+gap+count            val 2.068  train 2.118  live {'merge': 252, 'gap': 4}  adds 256 replaces 28  [283s]
+merge+rec+gap+count+df2        val 2.068  train 2.118  live {'merge': 252, 'gap': 4}  adds 256 replaces 28  [290s]
+merge+rec+gap+count+df4        val 2.068  train 2.118  live {'merge': 252, 'gap': 4}  adds 256 replaces 28  [275s]
+    \xe2\x80␣·  ·␣·  th␣e·  @␣@

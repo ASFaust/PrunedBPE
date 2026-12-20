@@ -4,3 +4,6 @@ merge                          val 2.039  train 2.082  live {'merge': 256}  adds
 merge+rec                      val 2.050  train 2.099  live {'merge': 256}  adds 256 replaces 22  [135s]
 merge+rec+df2                  val 2.050  train 2.099  live {'merge': 256}  adds 256 replaces 22  [137s]
 merge+rec+gap+count            val 2.061  train 2.104  live {'merge': 245, 'gap': 11}  adds 256 replaces 22  [257s]
+merge+rec+gap+count+df2        val 2.061  train 2.104  live {'merge': 245, 'gap': 11}  adds 256 replaces 22  [253s]
+merge+rec+gap+count+df4        val 2.061  train 2.104  live {'merge': 245, 'gap': 11}  adds 256 replaces 22  [240s]
+    ed␣·the  e␣·,  e␣·the  ·␣0  s␣·the  ·↵␣·=  ·,␣·the  ·se␣on  ·=␣·↵  ·␣er  ·@␣@

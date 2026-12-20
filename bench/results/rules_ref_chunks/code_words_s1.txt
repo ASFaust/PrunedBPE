@@ -3,3 +3,7 @@ code: train 64 KB, val 64 KB, vocab 512, word boundaries, sample 1, 32 chunks  (
 merge                          val 2.009  train 2.121  live {'merge': 256}  adds 256 replaces 0  [19s]
 merge+rec                      val 2.029  train 2.199  live {'merge': 256}  adds 256 replaces 89  [157s]
 merge+rec+df2                  val 2.030  train 2.191  live {'merge': 256}  adds 256 replaces 86  [157s]
+merge+rec+gap+count            val 2.050  train 2.241  live {'merge': 229, 'gap': 25, 'count': 2}  adds 256 replaces 88  [288s]
+merge+rec+gap+count+df2        val 2.051  train 2.225  live {'merge': 229, 'gap': 25, 'count': 2}  adds 256 replaces 80  [280s]
+merge+rec+gap+count+df4        val 2.056  train 2.170  live {'merge': 231, 'gap': 23, 'count': 2}  adds 256 replaces 57  [248s]
+    ·␣x  )␣·  '␣·#  s␣·  (␣,  ↵···␣x  ↵·······␣·self  ):␣·"""  ·␣·  ·'␣'  ·SMALL␣·  ↵␣·  ×7  r␣:  ×3  (␣):  s␣s  ·␣se  ·␣i  \␣'  t␣.  ↵·······␣.  .␣p  ·␣s  e␣s
