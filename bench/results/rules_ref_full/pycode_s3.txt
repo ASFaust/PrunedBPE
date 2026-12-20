@@ -1,0 +1,2 @@
+run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 142
+pycode: train 64 KB, val 64 KB, vocab 512, sample 3, 16 chunks  (val bytes/token, higher = better)

@@ -58,7 +58,7 @@ def main():
     global VAL
     sys.setrecursionlimit(100000)
     ap = argparse.ArgumentParser()
-    ap.add_argument("--corpus", choices=["code", "prose"], default="code")
+    ap.add_argument("--corpus", choices=["code", "prose", "pycode"], default="code")
     ap.add_argument("--kb", type=int, default=64)
     ap.add_argument("--val-kb", type=int, default=64)
     ap.add_argument("--vocab", type=int, default=512)
@@ -76,7 +76,7 @@ def main():
     nt, nv = sum(map(len, train)), sum(map(len, VAL))
     g = make_grammar(set(args.config.split("+")), args.words, args.freeze)
     g.vocab = args.vocab
-    g.stats = {"add": 0, "replace": 0}
+    g.stats = {"add": 0, "replace": 0, "crep": 0}
     docs = [g.parse_text(d) for d in train]
     print(f"# {args.corpus} {args.kb} KB vocab {args.vocab} {args.config} freeze {args.freeze}"
           f"{' words' if args.words else ''} sample {args.sample} chunks {args.chunks}", flush=True)
@@ -89,7 +89,7 @@ def main():
             choice = g.choose(docs)
             if choice is None:
                 break
-            key = choice[1][1] if choice[0] == "replace" else choice[1]
+            key = choice[1][1] if choice[0] != "add" else choice[1]
             fork = key[0] in ("gap", "count")
             if key[0] == "merge" and choice[0] == "add":
                 merges_seen += 1

@@ -1,0 +1,2 @@
+run_limited: no systemd user scope; ulimit -v 16G, pinned to cores 150-153
+# pycode 64 KB vocab 512 merge+rec+gap freeze 1.0 sample 1 chunks 16

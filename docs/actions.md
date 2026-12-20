@@ -32,8 +32,8 @@ Every add saves one token per applied occurrence except the counter.
 | 2 | `A x B` | neighbours across one unit, A and B plain | base gap `A _ B` | −n (simulated: nesting creates occurrences, overlaps resolve) | slot value + **freeze** | yes | yes |
 | 3 | `A [G x]` | plain left neighbour of a template unit | left extension (template) | −n | slot value | yes | `ext` |
 | 4 | `[G x] B` | plain right neighbour of a template unit | right extension (template) | −n | slot value | yes | `ext` |
-| 5 | `[G A]`, A plain | head–argument | fill (plain) | −n | slot value | **no** | **no** |
-| 6 | `[G [H x]]` | head–argument, argument a template | template fill (template) | −n | slot value | **no** | **no** |
+| 5 | `[G A]`, A plain | head–argument, at every depth | fill (plain) | −n | slot value | **no** | `fill` |
+| 6 | `[G [H x]]` | head–argument, argument a template | template fill (template) | −n | slot value | **no** | `fill` |
 | 7 | `x x … x` (n times) | repeated unit | counter `R_n` | −n_r·((n−1)·c(x) − 1) | slot value + **freeze** | no | yes |
 
 When both constituents are the same token, runs apply ⌊length/2⌋ times. Rows 3–6 need the
@@ -43,7 +43,12 @@ other side to be plain: two templates side by side would make a rule with two ho
 
 Each remaining occurrence of k is replaced by its body: cost `parts(k) − 1`. A hole holds exactly
 one unit, so if the occurrence sits in the hole of a template F and k's body is not one unit,
-F is inlined there too (`parts(F) − 1` more), and the check repeats one level up.
+F is inlined there too (`parts(F) − 1` more), and the check repeats in both directions: one
+level up (F may sit in a hole itself), and into F's own body (an extension's body is
+`A [G y]`, so its child template G now holds several units and is inlined as well, down to the
+base gap). A rule inlined on the way may contain k among its own constants; those are inlined
+too. The reference computes all of this by simulation (`removal_costs`, `inline_unit`);
+`tests/test_rules_ref.py` checks it against a full re-parse for every live rule at every step.
 
 | k made by | body | one unit? | frees an argument? |
 |---|---|---|---|
@@ -56,13 +61,13 @@ F is inlined there too (`parts(F) − 1` more), and the check repeats one level 
 | 7 counter, holding y | `y y … y` | no | yes, y |
 
 Engine today: a token sitting in any hole has infinite removal cost (cannot be removed). The
-table above replaces that.
+table above replaces that (reference: `nest`).
 
 ## Replaces
 
 | action | exact c | Ĥ | engine | reference |
 |---|---|---|---|---|
-| add r, remove constituent k (first or second), for every add row | −n_r + Σ removal cost over k's occurrences not swallowed by r (each applied r swallows one k, two if both constituents are k); exact, since inlining k cannot create or destroy r | slot value of r; unlock if k is a template that frees its argument | row 1 (= extension), rows 3/4 partly | rows 1–4 by simulation |
+| add r, remove constituent k (first or second), for every add row | −n_r + Σ removal cost over k's occurrences not swallowed by r (each applied r swallows one k, two if both constituents are k); exact, since inlining k cannot create or destroy r | slot value of r; unlock if k is a template that frees its argument | row 1 (= extension), rows 3/4 partly | `crep`: top candidates × both constituents, by simulation |
 | add r, remove an unrelated token u | −n_r + removal cost of u + occurrences of r that inlining u creates or destroys | slot value; unlock if u frees an argument | cheapest two removals (created occurrences only for extensions) | by simulation |
 | remove k alone | removal cost (always > 0) | — | never taken alone | never taken alone |
 
@@ -71,7 +76,7 @@ table above replaces that.
 | term | on | estimate | status |
 |---|---|---|---|
 | slot value | every add / replace while the vocab grows | gain of the next-best candidate | engine, reference |
-| freeze | rows 2, 7 | per occurrence, frozen pairs (A, x), (x, B) whose count is at least `cut`; **with fills available: only for arguments x whose fill count is below `cut`** | old form in engine (`gap_freeze_weight`), new form a hypothesis, to be checked with rollouts |
+| freeze | rows 2, 7 | per occurrence, frozen pairs (A, x), (x, B) whose count is at least `cut`; **with fills available: only for arguments x whose fill count is below `cut`** | old form in engine (`gap_freeze_weight`); new form in the reference (`ffreeze`), a hypothesis being checked with rollouts |
 | unlock | removing a base gap or counter | released arguments' pairs with count at least `cut` (counts extrapolated from a sample) | engine |
 | generalization | every add | minimum count (`min_pair_count`) | engine, reference |
 | parse mismatch | every add | not estimated | open |
