@@ -105,7 +105,8 @@ python tools/visualize.py --load tok.json --lines snippet.py --layout matrix -o 
 
 ## How it works
 
-[docs/algorithm.md](docs/algorithm.md): incremental exact pair counting, the recycling rule,
+[docs/framework.md](docs/framework.md): the model behind everything (tokens as rules with
+arity, the action set, the cost of each decision). [docs/algorithm.md](docs/algorithm.md): incremental exact pair counting, the recycling rule,
 encoding by replaying the op log, file format. [docs/plan.md](docs/plan.md): status and next
 steps.
 

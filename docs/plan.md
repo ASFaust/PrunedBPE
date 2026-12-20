@@ -99,6 +99,15 @@ Decisions made while implementing v1:
 Compression vs plain BPE and recycling-only at several vocab sizes; which gap tokens are
 learned on code; training throughput; optionally LM perplexity per byte.
 
+## Phase 5: structure rules (in progress)
+
+Framing agreed: [framework.md](framework.md). Every feature is a rule type with an arity; every
+step is add / remove / replace, scored by an exact gain plus stated heuristic costs.
+- Prototype on word-bounded BPE: `experiments/structure/structure.py` (separate counts, counts
+  built into templates), `structure_var.py` (hole length as part of the template), `pics.py`.
+  Results in `bench/results/structure_*.txt` and framework.md.
+- Next: counters as learnable rules (`x x … x`) in the same candidate table; then long gaps.
+
 ## Ideas queue (from discussion, not started)
 
 Order: ~~3 (pretokenization)~~ done → ~~1 (gaps + recycling)~~ done → ~~2 (gap freeze cost)~~ done → document frequency → count tokens.

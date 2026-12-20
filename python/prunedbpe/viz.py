@@ -21,7 +21,8 @@ from dataclasses import dataclass
 from html import escape
 from typing import List, Sequence, Tuple, Union
 
-__all__ = ["Piece", "token_pieces", "svg_rows", "svg_matrix", "html_page"]
+__all__ = ["Piece", "token_pieces", "svg_rows", "svg_matrix", "svg_rows_pieces", "svg_matrix_pieces",
+           "html_page"]
 
 # geometry (px)
 FONT = 15
@@ -40,6 +41,7 @@ class Piece:
     id: int                         # token id
     spans: List[Tuple[int, int]]    # byte ranges of the text it covers (two for a template)
     label: str                      # readable token text
+    region: bool = False            # count token: spans mark a stretch of text it does not own
 
 
 # ---------------------------------------------------------------------------------- analysis
@@ -136,9 +138,10 @@ class _Svg:
         self.parts.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" text-anchor="{anchor}" '
                           f'fill="{color}" font-weight="{weight}" xml:space="preserve">{escape(s, quote=False)}</text>')
 
-    def path(self, pts, color, width=1.6):
+    def path(self, pts, color, width=1.6, dash=None):
         d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
-        self.parts.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}" '
+        da = f' stroke-dasharray="{dash}"' if dash else ""
+        self.parts.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}"{da} '
                           f'stroke-linejoin="round" stroke-linecap="round"/>')
 
     def dot(self, x, y, color, r=2.6):
@@ -154,12 +157,13 @@ class _Svg:
 def _draw_text_row(svg: _Svg, chars, pos, pieces, pal, x0, y0):
     """Character cells, each token piece's bytes shaded in its colour, separators between pieces."""
     svg.rect(x0, y0, len(chars) * CW, CH, "#eee", rx=0)
-    for p in pieces:
+    owners = [p for p in pieces if not p.region]
+    for p in owners:
         for (a, b) in p.spans:
             svg.rect(x0 + pos[a] * CW, y0, (pos[b] - pos[a]) * CW, CH, pal[p.id][0], rx=0)
     for c, ch in enumerate(chars):
         svg.text(x0 + (c + 0.5) * CW, y0 + CH * 0.72, ch)
-    for p in pieces:
+    for p in owners:
         for (a, b) in p.spans:
             if a > 0:
                 x = x0 + pos[a] * CW
@@ -168,13 +172,19 @@ def _draw_text_row(svg: _Svg, chars, pos, pieces, pal, x0, y0):
 
 def _token_box(svg: _Svg, p: Piece, pal, x, y, w):
     fill, line = pal[p.id]
+    if p.region:  # count tokens: white box, coloured border
+        fill = "#ffffff"
     svg.rect(x, y, w, CH, fill, stroke=line, sw=1.2)
     svg.text(x + w / 2, y + CH * 0.72, p.label)
 
 
 def svg_rows(tok, data: Union[str, bytes], title: str = "") -> str:
     """Text on top, tokens below in sequence; orthogonal connectors in between."""
-    data, pieces = token_pieces(tok, data)
+    return svg_rows_pieces(*token_pieces(tok, data), title=title)
+
+
+def svg_rows_pieces(data: bytes, pieces: Sequence[Piece], title: str = "") -> str:
+    """svg_rows for any token -> span assignment (e.g. from a structure level on top)."""
     chars, pos = _chars(data)
     pal = _palette(pieces)
     widths = [_label_width(p.label) for p in pieces]
@@ -197,8 +207,8 @@ def svg_rows(tok, data: Union[str, bytes], title: str = "") -> str:
         for s, (a, b) in enumerate(p.spans):
             cx = tx0 + (pos[a] + pos[b]) / 2 * CW
             # templates: both connectors land on the box, spread apart
-            if len(p.spans) == 2:
-                bxc = bx + w * (0.3 if s == 0 else 0.7)
+            if len(p.spans) >= 2:
+                bxc = bx + w * (0.2 + 0.6 * s / (len(p.spans) - 1))
             else:
                 bxc = bx + w / 2
             conns.append([cx, bxc, p, 0])
@@ -238,7 +248,7 @@ def svg_rows(tok, data: Union[str, bytes], title: str = "") -> str:
             else:
                 yy = y_band0 + (n_right + t) * TRACK
             pts = [(cx, y_text + CH), (cx, yy), (bxc, yy), (bxc, y_tok)]
-        svg.path(pts, line)
+        svg.path(pts, line, dash="4 3" if p.region else None)
         svg.dot(cx, y_text + CH + 1, line)
     for p, bx, w in zip(pieces, box_x, widths):
         _token_box(svg, p, pal, bx, y_tok, w)
@@ -249,7 +259,12 @@ def svg_rows(tok, data: Union[str, bytes], title: str = "") -> str:
 
 def svg_matrix(tok, data: Union[str, bytes], title: str = "") -> str:
     """Text along the top, one token per row on the left; each connector turns once."""
-    data, pieces = token_pieces(tok, data)
+    return svg_matrix_pieces(*token_pieces(tok, data), title=title)
+
+
+def svg_matrix_pieces(data: bytes, pieces: Sequence[Piece], title: str = "") -> str:
+    """svg_matrix for any token -> span assignment. Region pieces (count tokens) are drawn as a
+    range bar in their own row instead of connectors."""
     chars, pos = _chars(data)
     pal = _palette(pieces)
     col_w = max([_label_width(p.label) for p in pieces] + [60])
@@ -277,6 +292,15 @@ def svg_matrix(tok, data: Union[str, bytes], title: str = "") -> str:
         svg.text(MARGIN + idx_w - 8, yc + 4, str(k), size=11, anchor="end", color="#999")
         bw = _label_width(p.label)
         bx = MARGIN + idx_w
+        if p.region:
+            xa = min(x_text + pos[a] * CW for a, _ in p.spans)
+            xb = max(x_text + pos[b] * CW for _, b in p.spans)
+            svg.path([(bx + bw, yc), (xa, yc)], line, dash="4 3")
+            svg.path([(xa + 1, yc - 5), (xa + 1, yc + 5)], line, width=2)
+            svg.path([(xb - 1, yc - 5), (xb - 1, yc + 5)], line, width=2)
+            svg.path([(xa + 1, yc), (xb - 1, yc)], line, width=3)
+            _token_box(svg, p, pal, bx, y + 3, bw)
+            continue
         for (a, b) in p.spans:
             xa, xb = x_text + pos[a] * CW, x_text + pos[b] * CW
             cx = (xa + xb) / 2
