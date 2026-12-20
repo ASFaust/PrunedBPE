@@ -10,12 +10,18 @@ Rules (tokens) have an arity and a body of constants and parameter uses:
     merge   a b           arity 0
     gap     a x b         arity 1
     count_n x x .. x      arity 1   (n <= K)
-    ext     the body of an arity-1 rule G with a constant C appended or prepended, arity 1:
-            the merge of a unit headed by G with its neighbour C ("( x )" + ";" -> "( x );"),
-            counted per (G, C, side) over all arguments. Without it a unit with an argument is
-            a dead end: it never merges with anything.
+    ext     [G x] C  or  C [G x]: the unit headed by an arity-1 rule G merged with its plain
+            neighbour C ("( x )" + ";" -> "( x );"), arity 1, counted per (G, C, side) over all
+            arguments. Without it a unit with an argument never merges with anything.
+    fill    [G A], A plain: a rule and its argument become one plain token (arity 0), counted
+            per (G, A) over head-argument pairs at every depth. Gives back what freezing A cost.
+    tfill   [G [H x]]: a rule whose argument is headed by H; arity 1 (H's hole).
+The full list with costs is docs/actions.md.
+
 A parse is a list of units: an int (arity-0 token) or a tuple (head, arg) (arity-1 token).
-The token stream is the parse in prefix order; c(unit) = 1 + c(arg) tokens.
+The token stream is the parse in prefix order; c(unit) = 1 + c(arg) tokens. A rule's body is a
+tuple of patterns: a pattern is a unit whose innermost argument may be PARAM, so an extension
+is ((G, PARAM), C) and removing it leaves [G x] C, not G's constants.
 
 Every step recounts the whole parse and takes one action: add a rule, or replace one (remove
 = inline it everywhere, then add). Replaces are simulated exactly: the candidate table is
@@ -44,7 +50,7 @@ NB = 256
 class Grammar:
     def __init__(self, K=8, gaps=True, counters=True, recycle=True, words=False,
                  min_count=2, min_gain=1, freeze_weight=0.0, replace_tries=2, outer_weight=0.0, rcut=False,
-                 min_docs=1, ext=False):
+                 min_docs=1, ext=False, fill=False, crep=False, nest=False, ffreeze=False, space=False):
         self.K, self.gaps, self.counters, self.recycle, self.words = K, gaps, counters, recycle, words
         self.min_count, self.min_gain, self.freeze_weight, self.tries = min_count, min_gain, freeze_weight, replace_tries
         self.body = {}            # rule -> tuple of constants / PARAM
@@ -60,7 +66,13 @@ class Grammar:
         # Generalization: a candidate must occur in at least min_docs documents (chunks).
         self.min_docs = min_docs
         self.extend = ext         # extension merges are candidates
-        self.ext = {}             # ext rule -> (G, C, side)
+        self.key = {}             # rule -> the candidate key it was made from
+        self.fill = fill          # fills (rule + its argument) are candidates
+        self.crep = crep          # replaces that remove a constituent of the added rule
+        self.nest = nest          # tokens inside holes can be removed (the template around them unfolds)
+        self.ffreeze = ffreeze    # freeze cost only for arguments too rare to be filled later
+        self.space = space        # space rule: no side of a rule ends in a space after a word byte
+        self._space_ok = {}
         self.banned = set()       # candidate keys the policy may not add (counterfactual rollouts)
 
     # ------------------------------------------------------------------ units
@@ -76,19 +88,36 @@ class Grammar:
             return self.clen[u[0]] + self.uses[u[0]] * self.ulen(u[1])
         return self.clen[u]
 
+    @staticmethod
+    def subst(p, arg):
+        """Pattern p with PARAM replaced by the unit arg."""
+        if p == PARAM:
+            return arg
+        if isinstance(p, tuple):
+            return (p[0], Grammar.subst(p[1], arg))
+        return p
+
+    def pat_stats(self, p):
+        """(bytes of the constants, uses of PARAM) of pattern p."""
+        if p == PARAM:
+            return 0, 1
+        if isinstance(p, tuple):
+            cb, cu = self.pat_stats(p[1])
+            return self.clen[p[0]] + self.uses[p[0]] * cb, self.uses[p[0]] * cu
+        return self.clen[p], 0
+
     def expand(self, u, out):
-        """Append the bytes of unit u."""
-        if isinstance(u, tuple):
-            for it in self.body[u[0]]:
-                if it == PARAM:
-                    self.expand(u[1], out)
-                else:
-                    self.expand(it, out)
+        """Append the bytes of unit u (None for PARAM, when u is a pattern)."""
+        if u == PARAM:
+            out.append(None)
+        elif isinstance(u, tuple):
+            for p in self.body[u[0]]:
+                self.expand(self.subst(p, u[1]), out)
         elif u < NB:
             out.append(u)
         else:
-            for it in self.body[u]:
-                self.expand(it, out)
+            for p in self.body[u]:
+                self.expand(p, out)
 
     @property
     def live(self):
@@ -159,6 +188,18 @@ class Grammar:
                             last[k] = (di, i + 2)
                             if md:
                                 dfs[k].add(di)
+            if self.fill:
+                for ui, u in enumerate(us):
+                    depth, lastd = 0, {}
+                    while isinstance(u, tuple):
+                        h, a = u
+                        k = ("tfill", h, a[0]) if isinstance(a, tuple) else ("fill", h, a)
+                        if lastd.get(k) != depth - 1:  # G G G x: non-overlapping, outermost first
+                            pc[k] += 1
+                            lastd[k] = depth
+                            if md:
+                                dfs[k].add(di)
+                        u, depth = a, depth + 1
             if self.counters:
                 i = 0
                 while i < n:
@@ -178,14 +219,25 @@ class Grammar:
             table[k] = [cnt, cnt, 0, 0, len(dfs[k])]
         cut = self._cut(pc)
         mergeable = lambda a, b: isinstance(a, int) and isinstance(b, int) and pc.get(("merge", a, b), 0) >= cut
+        def unfilled(xs):
+            """Arguments that stay frozen: with ffreeze, those too rare to get a fill later."""
+            if not self.ffreeze:
+                return lambda x: True
+            mult = defaultdict(int)
+            for x in xs:
+                mult[x] += 1
+            return lambda x: mult[x] < cut
+
         for k, mids in gapmid.items():
-            frozen = sum(mergeable(k[1], x) + mergeable(x, k[2]) for x, _, _ in mids) if self.freeze_weight else 0
+            rare = unfilled([x for x, _, _ in mids])
+            frozen = sum(mergeable(k[1], x) + mergeable(x, k[2]) for x, _, _ in mids if rare(x)) if self.freeze_weight else 0
             outer = sum(mergeable(p, k[1]) + mergeable(k[2], q) for _, p, q in mids) if self.freeze_weight else 0
             table[k] = [len(mids), len(mids), frozen, outer, len(dfs[k])]
         for m, rs in runs.items():
             occ = sum(r[1] for r in rs)
             gain = sum(a * ((m - 1) * self.c(x) - 1) for x, a, _, _ in rs)
-            frozen = sum(a * (m - 1) for x, a, _, _ in rs if mergeable(x, x)) if self.freeze_weight else 0
+            rare = unfilled([x for x, a, _, _ in rs for _ in range(a)])
+            frozen = sum(a * (m - 1) for x, a, _, _ in rs if mergeable(x, x) and rare(x)) if self.freeze_weight else 0
             outer = sum(mergeable(p, x) + mergeable(x, q) for x, _, p, q in rs) if self.freeze_weight else 0
             if gain > 0:
                 table[("count", m)] = [occ, gain, frozen, outer, len(dfs[("count", m)])]
@@ -213,49 +265,77 @@ class Grammar:
         return gain - cost if occ >= self.min_count else float("-inf")
 
     def live_keys(self):
-        keys = set()
-        for r, b in self.body.items():
-            k = self.kind[r]
-            if k == "merge" and len(b) == 2:
-                keys.add(("merge",) + b)
-            elif k == "gap" and len(b) == 3:
-                keys.add(("gap", b[0], b[2]))
-            elif k == "count":
-                keys.add(("count", len(b)))
-            elif k == "ext":
-                keys.add(("ext",) + self.ext[r])
-        return keys
+        return set(self.key.values())
+
+    def key_body(self, key):
+        kind = key[0]
+        if kind == "merge":
+            return (key[1], key[2])
+        if kind == "gap":
+            return (key[1], PARAM, key[2])
+        if kind == "count":
+            return (PARAM,) * key[1]
+        if kind == "ext":
+            G, C, side = key[1:]
+            return ((G, PARAM), C) if side == "R" else (C, (G, PARAM))
+        if kind == "fill":
+            return ((key[1], key[2]),)
+        return ((key[1], (key[2], PARAM)),)   # tfill
+
+    def space_ok(self, key):
+        """Space rule ("word" form): no side of the rule ends in a space that follows a word byte."""
+        ok = self._space_ok.get(key)
+        if ok is None:
+            out = []
+            for p in self.key_body(key):
+                self.expand(p, out)
+            ok, seg = True, []
+            for b in out + [None]:
+                if b is not None:
+                    seg.append(b)
+                    continue
+                t = bytes(seg).rstrip(b" ")
+                if seg and seg[-1] == 32 and t and (t[-1:].isalnum() or t[-1] == 95 or t[-1] >= 128):
+                    ok = False
+                seg = []
+            self._space_ok[key] = ok
+        return ok
 
     def best(self, table, n=2):
         exclude = self.live_keys() | self.banned  # a live rule's pattern is not a new candidate
-        rows = sorted(((self.score(r), k) for k, r in table.items() if k not in exclude), reverse=True)[:n]
+        rows = sorted(((self.score(r), k) for k, r in table.items() if k not in exclude), reverse=True)
+        if self.space:
+            kept = []
+            for r in rows:
+                if r[0] == float("-inf") or len(kept) == n:
+                    break
+                if self.space_ok(r[1]):
+                    kept.append(r)
+            rows = kept
+        rows = rows[:n]
         rows += [(float("-inf"), None)] * (n - len(rows))
         return rows
 
     # ------------------------------------------------------------------ applying
-    def new_rule(self, key):
-        z = self.next_id
-        self.next_id += 1
-        kind = key[0]
-        if kind == "ext":
-            G, C, side = key[1:]
-            body = self.body[G] + (C,) if side == "R" else (C,) + self.body[G]
-            self.ext[z] = (G, C, side)
-        else:
-            body = (key[1], key[2]) if kind == "merge" else (key[1], PARAM, key[2]) if kind == "gap" else (PARAM,) * key[1]
-        self.body[z], self.kind[z] = body, kind
-        self.arity[z] = 0 if kind == "merge" else 1
-        self.clen[z] = sum(self.clen[t] for t in body if t != PARAM)
-        self.uses[z] = sum(t == PARAM for t in body)
+    def new_rule(self, key, z=None):
+        if z is None:
+            z = self.next_id
+            self.next_id += 1
+        body = self.key_body(key)
+        stats = [self.pat_stats(p) for p in body]
+        self.body[z], self.kind[z], self.key[z] = body, key[0], key
+        self.clen[z] = sum(c for c, _ in stats)
+        self.uses[z] = sum(u for _, u in stats)
+        self.arity[z] = 1 if self.uses[z] else 0
         return z
 
     def apply_add(self, docs, z):
-        kind, body = self.kind[z], self.body[z]
+        kind, key = self.kind[z], self.key[z]
         out = []
         for d in docs:
             us = d["units"]
             if kind == "merge":
-                a, b = body
+                a, b = key[1:]
                 o, res, i = 0, [], 0
                 while i < len(us):
                     if (i + 1 < len(us) and us[i] == a and us[i + 1] == b
@@ -269,7 +349,7 @@ class Grammar:
                         i += 1
                 us = res
             elif kind == "ext":
-                G, C, side = self.ext[z]
+                G, C, side = key[1:]
                 res, i = [], 0
                 while i < len(us):
                     u, v = us[i], us[i + 1] if i + 1 < len(us) else None
@@ -283,8 +363,23 @@ class Grammar:
                         res.append(u)
                         i += 1
                 us = res
+            elif kind in ("fill", "tfill"):
+                G, A = key[1:]
+
+                def rec(u):
+                    if not isinstance(u, tuple):
+                        return u
+                    h, a = u
+                    if h == G:
+                        if kind == "fill" and a == A:
+                            return z
+                        if kind == "tfill" and isinstance(a, tuple) and a[0] == A:
+                            return (z, rec(a[1]))
+                    return (h, rec(a))
+
+                us = [rec(u) for u in us]
             elif kind == "gap":
-                a, b = body[0], body[2]
+                a, b = key[1:]
                 changed = True
                 while changed:  # fixpoint: ((x)) collapses from the inside out
                     changed, res, i = False, [], 0
@@ -298,7 +393,7 @@ class Grammar:
                             i += 1
                     us = res
             else:
-                m = len(body)
+                m = key[1]
                 changed = True
                 while changed:  # runs of the new units can be counted again
                     changed, res, i = False, [], 0
@@ -314,24 +409,31 @@ class Grammar:
             out.append({"units": us, "bounds": d["bounds"]})
         return out
 
-    def occurrences(self, docs, k):
-        """(top-level occurrences, nested?, exact cost of inlining k)."""
-        occ, nested, cost = 0, False, 0
-        body = self.body[k]
+    def removal_costs(self, docs):
+        """rule -> (exact cost of removing it, does it occur inside a hole?)."""
+        cost, nested, memo = defaultdict(int), set(), {}
         for d in docs:
             for u in d["units"]:
-                if u == k:
-                    occ += 1
-                    cost += len(body) - 1
-                elif isinstance(u, tuple):
-                    if u[0] == k:
-                        occ += 1
-                        cost += (len(body) - self.uses[k]) + (self.uses[k] - 1) * self.c(u[1]) - 1
-                        if self._contains(u[1], k):
-                            nested = True
-                    elif self._contains(u[1], k):
-                        nested = True
-        return occ, nested, cost
+                if not isinstance(u, tuple):
+                    if u >= NB:
+                        cost[u] += sum(self.c(p) for p in self.body[u]) - 1
+                    continue
+                ds = memo.get(u)
+                if ds is None:
+                    ks, x, depth = {}, u, 0
+                    while isinstance(x, tuple):
+                        ks.setdefault(x[0], depth > 0)
+                        x, depth = x[1], depth + 1
+                    if x >= NB:
+                        ks[x] = True
+                    cu = self.c(u)
+                    ds = memo[u] = [(k, sum(self.c(y) for y in self.inline_unit(u, k)) - cu, inside)
+                                    for k, inside in ks.items()]
+                for k, dc, inside in ds:
+                    cost[k] += dc
+                    if inside:
+                        nested.add(k)
+        return {k: (cost[k], k in nested) for k in self.body}
 
     def _contains(self, u, k):
         while True:
@@ -343,23 +445,36 @@ class Grammar:
                 return True
             u = u[1]
 
+    def place(self, p, units):
+        """Pattern p with PARAM replaced by a list of units. A hole takes exactly one unit: a
+        rule whose hole would get several is unfolded into its body, and so on outwards."""
+        if p == PARAM:
+            return units
+        if not isinstance(p, tuple):
+            return [p]
+        sub = self.place(p[1], units)
+        if len(sub) == 1:
+            return [(p[0], sub[0])]
+        out = []
+        for q in self.body[p[0]]:
+            out += self.place(q, sub)
+        return out
+
     def inline_unit(self, u, k):
-        """Units that replace u when rule k is removed (unfolding enclosing units if needed)."""
-        if u == k or (isinstance(u, tuple) and u[0] == k):
-            arg = u[1] if isinstance(u, tuple) else None
+        """Units that replace u (a unit or a pattern) when rule k is removed."""
+        if not self._contains(u, k):
+            return [u]
+        if u == k:
+            return list(self.body[k])
+        inner = self.inline_unit(u[1], k)
+        if u[0] != k:
+            out = self.place((u[0], PARAM), inner)
+        else:
             out = []
-            for it in self.body[k]:
-                out += self.inline_unit(arg, k) if it == PARAM else [it]
-            return out
-        if isinstance(u, tuple) and self._contains(u[1], k):
-            inner = self.inline_unit(u[1], k)
-            if len(inner) == 1:
-                return [(u[0], inner[0])]
-            out = []  # the argument no longer is one unit: unfold u
-            for it in self.body[u[0]]:
-                out += inner if it == PARAM else [it]
-            return out
-        return [u]
+            for p in self.body[k]:
+                out += self.place(p, inner)
+        # a rule unfolded on the way may have k among its own constants
+        return [y for x in out for y in (self.inline_unit(x, k) if self._contains(x, k) else [x])]
 
     def apply_remove(self, docs, k):
         out = []
@@ -371,13 +486,13 @@ class Grammar:
         return out
 
     def remove_rule(self, k):
-        body = self.body.pop(k)
+        for r, b in self.body.items():
+            if r != k and any(self._contains(p, k) for p in b):
+                self.body[r] = tuple(x for p in b for x in self.inline_unit(p, k))
+        self.body.pop(k)
         self.kind.pop(k)
-        self.ext.pop(k, None)
-        for r, b in self.body.items():  # k only occurs as a constant if it has arity 0
-            if k in b:
-                self.body[r] = tuple(x for t in b for x in ((body if t == k else (t,))))
-        # clen of other rules is unchanged (same bytes)
+        self.key.pop(k)
+        # clen, uses and arity of the other rules are unchanged (same bytes, same hole)
 
     # ------------------------------------------------------------------ training
     def choose(self, docs):
@@ -389,11 +504,8 @@ class Grammar:
         vocab = self.vocab
         rem = []
         if self.recycle:
-            for k in self.body:
-                occ, nested, cost = self.occurrences(docs, k)
-                if not nested:
-                    rem.append((cost, k))
-            rem.sort()
+            rem = sorted((cost, k) for k, (cost, nested) in self.removal_costs(docs).items()
+                         if self.nest or not nested)
         self.min_rem = rem[0][0] if rem else None
         table = self.scan(docs)
         (s1, k1), (s2, _) = self.best(table, 2)
@@ -414,20 +526,48 @@ class Grammar:
                 need = s1 if free > 0 else self.min_gain - 1
                 if net >= self.min_gain and value > need and (choice is None or choice[0] == "add" or value > choice[2]):
                     choice = ("replace", (k, c1), value, simtable[c1])
+        if self.recycle and self.crep:
+            # Add r and remove one of its constituents, inlining what is left of it.
+            costs = dict((k, c) for c, k in rem)
+            before = self.length(docs)
+            top = [(s, key) for s, key in self.best(table, self.tries + 1) if key is not None and s > 0]
+            for s, key in top[: self.tries]:
+                cands = [k for k in dict.fromkeys(key[1:3]) if not isinstance(k, str) and k >= NB
+                         and key[0] != "count" and k in costs]
+                if not cands:
+                    continue
+                other = max([t for t, kk in top if kk != key] + [0])
+                saved, nid = self.snapshot(), self.next_id
+                z = self.new_rule(key)
+                added = self.apply_add(docs, z)
+                freeze = table[key][1] - s               # the add's estimated future cost
+                for k in cands:
+                    inner = self.snapshot()
+                    sim = self.apply_remove(added, k)
+                    net = before - self.length(sim) - freeze
+                    self.restore(inner)
+                    value = net + other if free > 0 else net
+                    need = s1 if free > 0 else self.min_gain - 1
+                    if net >= self.min_gain and value > need and (choice is None or choice[0] == "add" or value > choice[2]):
+                        choice = ("crep", (k, key), value, table[key])
+                self.restore(saved)
+                self.next_id = nid
         return choice
 
     def apply(self, docs, choice):
         """Take the action; returns (docs, id of the added rule)."""
-        if choice[0] == "replace":
-            k, key = choice[1]
+        k, key = choice[1] if choice[0] != "add" else (None, choice[1])
+        if choice[0] == "replace":       # remove k, then add
             docs = self.apply_remove(docs, k)
             self.remove_rule(k)
             self.ops.append(("remove", k))
-        else:
-            key = choice[1]
         z = self.new_rule(key)
         docs = self.apply_add(docs, z)
-        self.ops.append(("add", z, self.kind[z], self.body[z], self.ext.get(z)))
+        self.ops.append(("add", z, key))
+        if choice[0] == "crep":          # add, then remove what is left of the constituent k
+            docs = self.apply_remove(docs, k)
+            self.remove_rule(k)
+            self.ops.append(("remove", k))
         self.stats[choice[0]] += 1
         return docs, z
 
@@ -435,7 +575,7 @@ class Grammar:
         self.vocab = vocab
         max_ops = max_ops or 4 * vocab
         if start == 0:
-            self.stats = {"add": 0, "replace": 0}
+            self.stats = {"add": 0, "replace": 0, "crep": 0}
         for step in range(start, max_ops):
             choice = self.choose(docs)
             if choice is None:
@@ -448,10 +588,10 @@ class Grammar:
         return docs
 
     def snapshot(self):
-        return (dict(self.body), dict(self.kind), dict(self.ext))
+        return (dict(self.body), dict(self.kind), dict(self.key))
 
     def restore(self, s):
-        self.body, self.kind, self.ext = dict(s[0]), dict(s[1]), dict(s[2])
+        self.body, self.kind, self.key = dict(s[0]), dict(s[1]), dict(s[2])
 
     # ------------------------------------------------------------------ encoding
     def encode(self, data):
@@ -461,14 +601,7 @@ class Grammar:
         docs = [g.parse_text(d) for d in ([data] if isinstance(data, bytes) else data)]
         for op in self.ops:
             if op[0] == "add":
-                z, kind, body = op[1], op[2], op[3]
-                g.body[z], g.kind[z] = body, kind
-                if kind == "ext":
-                    g.ext[z] = op[4]
-                g.arity[z] = 0 if kind == "merge" else 1
-                g.clen[z] = sum(g.clen[t] for t in body if t != PARAM)
-                g.uses[z] = sum(t == PARAM for t in body)
-                docs = g.apply_add(docs, z)
+                docs = g.apply_add(docs, g.new_rule(op[2], op[1]))
             else:
                 docs = g.apply_remove(docs, op[1])
                 g.remove_rule(op[1])
@@ -504,9 +637,15 @@ class Grammar:
             return bytes(b).decode("utf-8", "backslashreplace").replace(" ", "·").replace("\n", "↵")
         if r < NB:
             return tb(r)
+        def pat(p):
+            if p == PARAM:
+                return "␣"
+            if not isinstance(p, tuple):
+                return tb(p)
+            return "".join(pat(self.subst(q, p[1])) if q != PARAM else pat(p[1]) for q in self.body[p[0]])
         if self.kind[r] == "count":
             return f"×{len(self.body[r])}"
-        return "".join("␣" if t == PARAM else tb(t) for t in self.body[r])
+        return "".join(pat(p) for p in self.body[r])
 
 
 def load(corpus, name, kb, rng, sample, chunks=1):
@@ -533,7 +672,7 @@ def load(corpus, name, kb, rng, sample, chunks=1):
 def main():
     sys.setrecursionlimit(100000)
     ap = argparse.ArgumentParser()
-    ap.add_argument("--corpus", choices=["code", "prose"], default="code")
+    ap.add_argument("--corpus", choices=["code", "prose", "pycode"], default="code")
     ap.add_argument("--kb", type=int, default=64)
     ap.add_argument("--val-kb", type=int, default=64)
     ap.add_argument("--vocab", type=int, default=512)
@@ -542,7 +681,11 @@ def main():
                     help="'+'-joined: merge, rec, gap, count; nofreeze = ablation without the freeze cost; "
                          "outer = freeze cost counts the unit's outer pairs; rcut = mergeable threshold "
                          "accounts for replaces; dfM = a candidate must occur in >= M chunks; "
-                         "ext = extension merges (unit with an argument + neighbour)")
+                         "ext = extension merges (unit with an argument + neighbour); fill = a rule "
+                         "and its argument become one rule; crep = replaces that remove a constituent "
+                         "of the added rule; nest = tokens inside holes are removable; ffreeze = freeze "
+                         "cost only for arguments too rare to be filled; space = space rule; "
+                         "full = ext fill crep nest ffreeze")
     ap.add_argument("--freeze", type=float, default=1.0, help="freeze cost weight (1 = one token per lost merge)")
     ap.add_argument("--words", action="store_true", help="merges never cross GPT-2 word boundaries")
     ap.add_argument("--sample", type=int, default=0,
@@ -571,7 +714,8 @@ def main():
         for r in g.body:
             kinds[g.kind[r]] += 1
         print(f"{cfg:30s} val {nv / len(toks):.3f}  train {nt / g.length(docs):.3f}  "
-              f"live {dict(kinds)}  adds {g.stats['add']} replaces {g.stats['replace']}  "
+              f"live {dict(kinds)}  adds {g.stats['add']} replaces {g.stats['replace']} "
+              f"constituent replaces {g.stats['crep']}  "
               f"[{time.perf_counter() - t0:.0f}s]")
         if args.show and cfg == args.configs[-1]:
             print("   ", "  ".join(g.show_rule(r) for r in sorted(g.body) if g.kind[r] != "merge")[:600])
@@ -580,10 +724,12 @@ def main():
 def make_grammar(f, words, freeze):
     """Grammar from the set of '+'-joined config flags."""
     df = [int(x[2:]) for x in f if x.startswith("df") and x[2:].isdigit()]
+    full = "full" in f
     return Grammar(gaps="gap" in f, counters="count" in f, recycle="rec" in f, words=words,
                    freeze_weight=0.0 if "nofreeze" in f else freeze,
                    outer_weight=float("outer" in f), rcut="rcut" in f, min_docs=df[0] if df else 1,
-                   ext="ext" in f)
+                   ext=full or "ext" in f, fill=full or "fill" in f, crep=full or "crep" in f,
+                   nest=full or "nest" in f, ffreeze=full or "ffreeze" in f, space="space" in f)
 
 
 if __name__ == "__main__":
