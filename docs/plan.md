@@ -155,6 +155,13 @@ sample, mean ± sd over 5 samples (higher = better); gaps always with freeze cos
   combine them (`pretokenize` trains on unique words), and that is where the reference and the
   structure prototypes see the largest effects.
 
+### Decisions after the decision experiment (user, 2026-12-20)
+
+- **No word boundaries.** The target is the tokenizer without pretokenization; gaps + word
+  boundaries in the engine is not pursued.
+- **Optimize held-out bytes/token first.** The language-model comparison comes later, as
+  "this tokenizer vs a standard one", with ablations after that.
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie
