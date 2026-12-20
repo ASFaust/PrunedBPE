@@ -49,6 +49,7 @@ class Grammar:
         self.uses = {b: 0 for b in range(NB)}   # parameter uses in the body
         self.next_id = NB
         self.ops = []             # ("add", rule, kind, body) / ("remove", rule)
+        self.banned = set()       # candidate keys the policy may not add (counterfactual rollouts)
 
     # ------------------------------------------------------------------ units
     def c(self, u):
@@ -176,7 +177,7 @@ class Grammar:
         return keys
 
     def best(self, table, n=2):
-        exclude = self.live_keys()  # a live rule's pattern is not a new candidate
+        exclude = self.live_keys() | self.banned  # a live rule's pattern is not a new candidate
         rows = sorted(((self.score(r), k) for k, r in table.items() if k not in exclude), reverse=True)[:n]
         rows += [(float("-inf"), None)] * (n - len(rows))
         return rows
@@ -308,56 +309,69 @@ class Grammar:
         # clen of other rules is unchanged (same bytes)
 
     # ------------------------------------------------------------------ training
-    def train(self, docs, vocab, max_ops=None, log=None):
+    def choose(self, docs):
+        """The least-estimated-cost action in this state, or None.
+
+        ("add", key, score, row) or ("replace", (k, key), value, row); row = the candidate
+        table entry [occurrences, gain, frozen pairs] of the added rule.
+        """
+        vocab = self.vocab
+        table = self.scan(docs)
+        (s1, k1), (s2, _) = self.best(table, 2)
+        free = vocab - self.live
+        choice = ("add", k1, s1, table[k1]) if free > 0 and s1 > 0 else None
+        if self.recycle and self.body:
+            rem = []
+            for k in self.body:
+                occ, nested, cost = self.occurrences(docs, k)
+                if not nested:
+                    rem.append((cost, k))
+            rem.sort()
+            for cost, k in rem[: self.tries]:
+                sim = self.apply_remove(docs, k)
+                saved = self.snapshot()
+                self.remove_rule(k)
+                simtable = self.scan(sim)
+                (t1, c1), (t2, _) = self.best(simtable, 2)
+                self.restore(saved)
+                if c1 is None:
+                    continue
+                net = t1 - cost
+                value = net + max(t2, 0) if free > 0 else net
+                need = s1 if free > 0 else self.min_gain - 1
+                if net >= self.min_gain and value > need and (choice is None or choice[0] == "add" or value > choice[2]):
+                    choice = ("replace", (k, c1), value, simtable[c1])
+        return choice
+
+    def apply(self, docs, choice):
+        """Take the action; returns (docs, id of the added rule)."""
+        if choice[0] == "replace":
+            k, key = choice[1]
+            docs = self.apply_remove(docs, k)
+            self.remove_rule(k)
+            self.ops.append(("remove", k))
+        else:
+            key = choice[1]
+        z = self.new_rule(key)
+        docs = self.apply_add(docs, z)
+        self.ops.append(("add", z, self.kind[z], self.body[z]))
+        self.stats[choice[0]] += 1
+        return docs, z
+
+    def train(self, docs, vocab, max_ops=None, log=None, start=0):
         self.vocab = vocab
         max_ops = max_ops or 4 * vocab
-        stats = {"add": 0, "replace": 0}
-        for step in range(max_ops):
-            table = self.scan(docs)
-            (s1, k1), (s2, _) = self.best(table, 2)
-            free = vocab - self.live
-            choice = ("add", k1, s1) if free > 0 and s1 > 0 else None
-            if self.recycle and self.body:
-                rem = []
-                for k in self.body:
-                    occ, nested, cost = self.occurrences(docs, k)
-                    if not nested:
-                        rem.append((cost, k))
-                rem.sort()
-                for cost, k in rem[: self.tries]:
-                    sim = self.apply_remove(docs, k)
-                    keep = (self.body[k], self.kind[k])
-                    saved = self.snapshot()
-                    self.remove_rule(k)
-                    (t1, c1), (t2, _) = self.best(self.scan(sim), 2)
-                    self.restore(saved)
-                    if c1 is None:
-                        continue
-                    net = t1 - cost
-                    value = net + max(t2, 0) if free > 0 else net
-                    need = s1 if free > 0 else self.min_gain - 1
-                    if net >= self.min_gain and value > need and (choice is None or choice[0] == "add" or value > choice[2]):
-                        choice = ("replace", (k, c1), value)
+        if start == 0:
+            self.stats = {"add": 0, "replace": 0}
+        for step in range(start, max_ops):
+            choice = self.choose(docs)
             if choice is None:
                 break
             before = self.length(docs)
-            if choice[0] == "add":
-                z = self.new_rule(choice[1])
-                docs = self.apply_add(docs, z)
-                self.ops.append(("add", z, self.kind[z], self.body[z]))
-            else:
-                k, key = choice[1]
-                docs = self.apply_remove(docs, k)
-                self.remove_rule(k)
-                self.ops.append(("remove", k))
-                z = self.new_rule(key)
-                docs = self.apply_add(docs, z)
-                self.ops.append(("add", z, self.kind[z], self.body[z]))
-            stats[choice[0]] += 1
+            docs, z = self.apply(docs, choice)
             if log and step % 50 == 0:
                 log(f"  step {step}: {choice[0]} {self.show_rule(z)}  live {self.live}  "
                     f"length {before} -> {self.length(docs)}")
-        self.stats = stats
         return docs
 
     def snapshot(self):
