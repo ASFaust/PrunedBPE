@@ -1,3 +1,5 @@
+import random
+
 import pytest
 
 from prunedbpe import Tokenizer, _core
@@ -83,5 +85,63 @@ def test_tokenizer_api_with_gaps(tmp_path):
     tok2 = Tokenizer.load(tmp_path / "t.json")
     assert tok2.encode(code) == tok.encode(code)
     assert tok2.vocab() == tok.vocab()
-    with pytest.raises(ValueError):
-        Tokenizer.train(code, 300, gaps=True)  # recycle defaults to True
+
+
+# ---------------------------------------------------------------- gaps + recycling
+D = _core.DELETE
+
+
+@pytest.mark.parametrize("seed", range(16))
+def test_gaps_with_recycling_consistent(seed):
+    docs = random_docs(seed, alphabet=b"(ab)" if seed % 2 else b"ab c")
+    t = _core.Trainer(docs, gaps=True)
+    t.train(320, recycle=True, callback=lambda *a: t.verify())
+    enc = _core.Encoder(t.ops())
+    for d, s in zip(docs, t.sequences()):
+        assert enc.encode_internal(d) == s
+    # unseen input exercises the unfold rule
+    rng = random.Random(seed)
+    for _ in range(30):
+        x = bytes(rng.choice(b"(ab) c") for _ in range(rng.randint(0, 120)))
+        assert enc.decode(enc.encode(x)) == x
+
+
+def test_gap_tokens_get_recycled():
+    deleted_gaps = 0
+    for seed in range(16):
+        docs = random_docs(seed, alphabet=b"(ab)" if seed % 2 else b"ab c")
+        t = _core.Trainer(docs, gaps=True)
+        t.train(300, recycle=True)
+        deleted_gaps += sum(op[0] == D and t.arity(op[1]) == 1 for op in t.ops())
+    assert deleted_gaps > 0
+
+
+def test_deleting_template_releases_hole_content():
+    # (a) -> G(a); deleting G gives back ( a ) with a top-level again
+    ops = [(G, ord("("), ord(")"), 256), (D, 256, -1, -1), (M, ord("("), ord("a"), 257)]
+    enc = _core.Encoder(ops)
+    assert enc.encode_internal(b"(a)") == [257, ord(")")]
+    t = _core.Trainer([b"(a)(a)(b)"], gaps=True)
+    g = t.gap_merge(ord("("), ord(")"))
+    t.remove_token(g)
+    t.verify()
+    assert t.sequences() == [list(b"(a)(a)(b)")]
+    assert t.pair_count(ord("("), ord("a")) == 2  # unfrozen: can merge again
+
+
+def test_unfold_when_deleting_inside_a_hole():
+    # ab -> X, ( _ ) -> G; "(ab)" becomes G(X). Deleting X while it sits in the hole
+    # must unfold G first: ( a b ).
+    ops = [(M, ord("a"), ord("b"), 256), (G, ord("("), ord(")"), 257), (D, 256, -1, -1)]
+    enc = _core.Encoder(ops)
+    assert enc.encode_internal(b"(ab)") == [ord("("), ord("a"), ord("b"), ord(")")]
+    assert enc.encode_internal(b"((ab))") == list(b"((ab))")
+    assert enc.encode_internal(b"(x)(ab)") == [257, ord("x"), ord("("), ord("a"), ord("b"), ord(")")]
+    for x in [b"(ab)", b"((ab))", b"(x)(ab)", b"ab(ab)ab"]:
+        assert enc.decode(enc.encode(x)) == x
+    # training refuses to delete a token that sits in a hole
+    t = _core.Trainer([b"(ab)(ab)"], gaps=True)
+    x = t.merge(ord("a"), ord("b"))
+    t.gap_merge(ord("("), ord(")"))
+    with pytest.raises(RuntimeError):
+        t.remove_token(x)

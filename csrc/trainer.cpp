@@ -35,6 +35,7 @@ Trainer::Trainer(const std::vector<std::string>& docs, const std::vector<int64_t
         blen_.push_back(1);
         arity_.push_back(0);
         is_gap_.push_back(0);
+        hole_count_.push_back(0);
         flat_.emplace_back();
         livepar_.emplace_back();
         tokpos_.emplace_back();
@@ -81,8 +82,9 @@ tok_t Trainer::new_token(tok_t a, tok_t b, bool gap) {
     blen_.push_back(blen_[a] + blen_[b]);
     arity_.push_back(gap ? 1 : arity_[a] + arity_[b]);
     is_gap_.push_back(gap);
+    hole_count_.push_back(0);
     if (gap)
-        flat_.emplace_back();  // templates are never expanded (no recycling with gaps)
+        flat_.push_back({a, kHole, b});
     else
         flat_.push_back({a, b});
     livepar_.emplace_back();
@@ -91,8 +93,8 @@ tok_t Trainer::new_token(tok_t a, tok_t b, bool gap) {
     lheap_.emplace_back();
     rheap_.emplace_back();
     dirtytok_mark_.push_back(0);
-    if (!gap && a >= kNumBytes) livepar_[a].push_back(z);
-    if (!gap && b >= kNumBytes && b != a) livepar_[b].push_back(z);
+    if (a >= kNumBytes) livepar_[a].push_back(z);
+    if (b >= kNumBytes && b != a) livepar_[b].push_back(z);
     ++live_;
     return z;
 }
@@ -198,8 +200,17 @@ void Trainer::stretch(slot_t first, slot_t last, slot_t& s, slot_t& e) const {
     }
 }
 
-// Replace the segment first..last (inclusive, list order) by the n tokens ns.
-void Trainer::replace(slot_t first, slot_t last, const tok_t* ns, int n) {
+uint32_t Trainer::unit_bytes(slot_t x) const {
+    uint32_t n = 0;
+    for (; x >= 0; x = child_[x]) n += blen_[sym_[x]];
+    return n;
+}
+
+// Replace the segment first..last (inclusive, list order) by the n items ns. An item is a token,
+// or kHole: there the unit `hole` (the content of a removed template) re-enters the list,
+// unfrozen. Without a kHole item, `hole` moves into the hole of the one template among ns.
+void Trainer::replace(slot_t first, slot_t last, const tok_t* ns, int n, slot_t hole) {
+    PBPE_CHECK(n > 0 && ns[0] != kHole, "replace: bad item list (internal error)");
     const slot_t L = prv_[first], R = nxt_[last];
     const int32_t w = wgt_[first];
     slot_t s, e;
@@ -218,19 +229,33 @@ void Trainer::replace(slot_t first, slot_t last, const tok_t* ns, int n) {
     auto& nw = scratch_new_;
     nw.clear();
     uint32_t o = off_[first];
+    size_t used = 0;
+    cnt_t ntok = 0;
     for (int i = 0; i < n; ++i) {
-        const slot_t sl = i < int(old.size()) ? old[i] : alloc_slot();
         const tok_t t = ns[i];
+        if (t == kHole) {
+            PBPE_CHECK(hole >= 0 && off_[hole] == o, "replace: hole content out of place (internal error)");
+            o += unit_bytes(hole);
+            hole_count_[sym_[hole]] -= w;
+            add_tok(sym_[hole], 0);  // it may have become deletable
+            newmark_[hole] = edit_epoch_;
+            nw.push_back(hole);
+            continue;
+        }
+        const slot_t sl = used < old.size() ? old[used++] : alloc_slot();
         sym_[sl] = t;
         off_[sl] = o;
         o += blen_[t];
         wgt_[sl] = w;
         newmark_[sl] = edit_epoch_;
+        child_[sl] = (hole >= 0 && arity_[t] == 1) ? hole : -1;
+        if (child_[sl] >= 0) o += unit_bytes(hole);  // the next item starts after the hole content
         add_tok(t, w);
         if (t >= kNumBytes) tokpos_[t].push_back(sl);
         nw.push_back(sl);
+        ++ntok;
     }
-    for (size_t i = size_t(n); i < old.size(); ++i) {
+    for (size_t i = used; i < old.size(); ++i) {
         sym_[old[i]] = -1;
         prv_[old[i]] = nxt_[old[i]] = -1;
         child_[old[i]] = -1;
@@ -245,7 +270,7 @@ void Trainer::replace(slot_t first, slot_t last, const tok_t* ns, int n) {
     if (R >= 0) prv_[R] = nw[n - 1];
 
     contrib(L >= 0 ? s : nw[0], R >= 0 ? e : nw[n - 1], +1, 1);
-    total_len_ += cnt_t(w) * (cnt_t(n) - cnt_t(old.size()));
+    total_len_ += cnt_t(w) * (ntok - cnt_t(old.size()));
 }
 
 void Trainer::flush() {
@@ -414,6 +439,9 @@ void Trainer::gap_replace(slot_t p, tok_t z) {
     sym_[p] = z;
     newmark_[p] = edit_epoch_;
     child_[p] = q;
+    tokpos_[z].push_back(p);
+    hole_count_[sym_[q]] += w;
+    add_tok(sym_[q], 0);  // no longer deletable
     prv_[q] = nxt_[q] = -1;
     sym_[r] = -1;
     prv_[r] = nxt_[r] = -1;
@@ -426,12 +454,12 @@ void Trainer::gap_replace(slot_t p, tok_t z) {
 
 void Trainer::remove_token(tok_t k) {
     PBPE_CHECK(k >= kNumBytes && is_alive(k), "can only remove live non-byte tokens");
-    PBPE_CHECK(!gaps_, "token removal is not supported together with gap tokens");
+    PBPE_CHECK(hole_count_[k] == 0, "cannot remove a token that sits in a hole");
     const std::vector<tok_t> fk = flat_[k];
     std::vector<slot_t> pos;
     pos.swap(tokpos_[k]);
     for (slot_t p : pos)
-        if (sym_[p] == k) replace(p, p, fk.data(), int(fk.size()));
+        if (sym_[p] == k) replace(p, p, fk.data(), int(fk.size()), child_[p]);
     PBPE_CHECK(tcount_[k] == 0, "token survived its removal (internal error)");
 
     alive_[k] = 0;
@@ -470,15 +498,24 @@ void Trainer::record(const Op& op) {
 // ---------------------------------------------------------------------------------------
 
 // Extra tokens produced by expanding every occurrence of k.
+cnt_t Trainer::flat_tokens(tok_t k) const {
+    cnt_t n = 0;
+    for (tok_t t : flat_[k]) n += t != kHole;
+    return n;
+}
+
+// Tokens sitting in a hole cannot be deleted during training (see docs): infinite cost.
 cnt_t Trainer::deletion_cost(tok_t k) const {
-    return cnt_t(flat_[k].size() - 1) * tcount_[k];
+    if (hole_count_[k] > 0) return std::numeric_limits<cnt_t>::max() / 4;
+    return (flat_tokens(k) - 1) * tcount_[k];
 }
 
 // Length reduction of: merge pair `key` (count g) into a new token, then delete k.
 // Occurrences of k swallowed by the merge are not expanded.
 cnt_t Trainer::net_gain(tok_t k, uint64_t key, cnt_t g) const {
+    if (hole_count_[k] > 0) return std::numeric_limits<cnt_t>::min() / 4;  // not deletable
     const cnt_t m = cnt_t(key_first(key) == k) + cnt_t(key_second(key) == k);
-    const cnt_t l1 = cnt_t(flat_[k].size()) - 1;
+    const cnt_t l1 = flat_tokens(k) - 1;
     return g - l1 * (tcount_[k] - m * g);
 }
 
@@ -486,6 +523,7 @@ cnt_t Trainer::net_gain(tok_t k, uint64_t key, cnt_t g) const {
 // what is left of k. The top of each side heap dominates the rest of that side.
 bool Trainer::best_extension(tok_t k, cnt_t& net, uint64_t& key) {
     bool found = false;
+    if (hole_count_[k] > 0) return false;
     for (auto* h : {&lheap_[k], &rheap_[k]}) {
         uint64_t kk;
         cnt_t g;
@@ -553,7 +591,6 @@ bool Trainer::top_extension(tok_t& k, cnt_t& net, uint64_t& key) {
 void Trainer::train(const TrainConfig& cfg, const std::function<void(const Op&, const StepInfo&)>& cb) {
     PBPE_CHECK(cfg.vocab_size >= kNumBytes, "vocab_size must be >= 256");
     PBPE_CHECK(cfg.min_pair_count >= 1, "min_pair_count must be >= 1");
-    PBPE_CHECK(!(gaps_ && cfg.recycle), "gap tokens and recycling cannot be combined yet (pass recycle=False)");
     if (cfg.min_pair_count != min_pair_count_) {
         // Candidates were ranked under the old threshold: re-rank all live tokens.
         min_pair_count_ = cfg.min_pair_count;
@@ -679,7 +716,7 @@ std::vector<std::vector<tok_t>> Trainer::sequences() const {
 
 void Trainer::verify() const {
     std::unordered_map<uint64_t, cnt_t> pc;
-    std::vector<cnt_t> tc(rule_.size(), 0);
+    std::vector<cnt_t> tc(rule_.size(), 0), hc(rule_.size(), 0);
     cnt_t len = 0;
     std::unordered_set<uint64_t> need_pos;  // (candidate, slot) must be indexed
     auto slotkey = [](uint64_t a, slot_t s) { return a * 1000003ULL ^ uint64_t(uint32_t(s)); };
@@ -700,7 +737,10 @@ void Trainer::verify() const {
                 const tok_t a = sym_[c];
                 PBPE_CHECK(a >= 0 && alive_[a], "verify: dead token in sequence");
                 PBPE_CHECK((child_[c] >= 0) == (arity_[a] == 1), "verify: hole/arity mismatch");
-                if (c != x) PBPE_CHECK(prv_[c] < 0 && nxt_[c] < 0, "verify: hole unit still linked");
+                if (c != x) {
+                    PBPE_CHECK(prv_[c] < 0 && nxt_[c] < 0, "verify: hole unit still linked");
+                    hc[a] += w;
+                }
                 tc[a] += w;
                 len += w;
                 ubytes += blen_[a];
@@ -733,6 +773,7 @@ void Trainer::verify() const {
     PBPE_CHECK(len == total_len_, "verify: total length mismatch");
     for (size_t t = 0; t < rule_.size(); ++t) {
         PBPE_CHECK(tc[t] == tcount_[t], "verify: token count mismatch for " + std::to_string(t));
+        PBPE_CHECK(hc[t] == hole_count_[t], "verify: hole count mismatch for " + std::to_string(t));
     }
     for (const auto& [k, c] : pc) PBPE_CHECK(count_of(k) == c, "verify: pair count mismatch");
     for (const auto& [k, info] : pairs_) {
@@ -746,12 +787,19 @@ void Trainer::verify() const {
     for (size_t t = 0; t < rule_.size(); ++t) {
         if (!alive_[t]) continue;
         ++live;
-        if (t < size_t(kNumBytes) || is_gap_[t]) continue;
+        if (t < size_t(kNumBytes)) continue;
         std::string s;
+        int holes = 0;
         for (tok_t u : flat_[t]) {
+            if (u == kHole) {
+                ++holes;
+                continue;
+            }
             PBPE_CHECK(alive_[u], "verify: expansion contains a dead token");
+            holes += arity_[u];
             s += token_bytes(u);
         }
+        PBPE_CHECK(holes == arity_[t], "verify: expansion has the wrong number of holes");
         PBPE_CHECK(s == token_bytes(tok_t(t)), "verify: expansion does not spell the token");
     }
     PBPE_CHECK(live == live_, "verify: live count mismatch");
@@ -760,8 +808,9 @@ void Trainer::verify() const {
         for (slot_t s : tokpos_[t]) tpos.insert(slotkey(t, s));
     for (slot_t h : heads_)
         for (slot_t x = h; x >= 0; x = nxt_[x])
-            if (sym_[x] >= kNumBytes && !gaps_)
-                PBPE_CHECK(tpos.count(slotkey(uint64_t(sym_[x]), x)), "verify: token missing from position index");
+            for (slot_t c = x; c >= 0; c = child_[c])
+                if (sym_[c] >= kNumBytes)
+                    PBPE_CHECK(tpos.count(slotkey(uint64_t(sym_[c]), c)), "verify: token missing from position index");
 }
 
 }  // namespace pbpe

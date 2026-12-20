@@ -13,6 +13,11 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 
 
+def gap_ids(tok):
+    """Internal ids created by GAP ops."""
+    return {z for kind, _a, _b, z in tok.ops if kind == 2}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--corpus", default="code", choices=["code", "prose"])
@@ -22,6 +27,7 @@ def main():
     ap.add_argument("--gap-after", type=float, nargs="+", default=[0.0],
                     help="fractions of the vocab after which gaps may compete")
     ap.add_argument("--gap-scale", type=float, nargs="+", default=[1.0])
+    ap.add_argument("--recycle", type=int, nargs="+", default=[0, 1], help="gap runs without/with recycling")
     args = ap.parse_args()
 
     train = (DATA / f"{args.corpus}_train.txt").read_bytes()
@@ -29,11 +35,12 @@ def main():
         train = train[: args.prose_mb * 2**20]
     val = (DATA / f"{args.corpus}_val.txt").read_bytes()
 
-    configs = [("plain", dict(recycle=False))]
-    for fa in args.gap_after:
-        for sc in args.gap_scale:
-            configs.append((f"gaps after={fa:g} scale={sc:g}",
-                            dict(recycle=False, gaps=True, gap_after=fa, gap_scale=sc)))
+    configs = [("plain", dict(recycle=False)), ("recycle", dict(recycle=True))]
+    for rec in args.recycle:
+        for fa in args.gap_after:
+            for sc in args.gap_scale:
+                configs.append((f"gaps after={fa:g} scale={sc:g}" + (" +recycle" if rec else ""),
+                                dict(recycle=bool(rec), gaps=True, gap_after=fa, gap_scale=sc)))
     res = {}
     for name, kw in configs:
         t0 = time.perf_counter()
@@ -42,9 +49,13 @@ def main():
         ids = tok.encode(val)
         assert tok.decode_bytes(ids) == val
         res[name] = dict(val_bpt=len(val) / len(ids), train_s=secs, tok=tok)
-        print(f"{name:28s} val bytes/token {len(val) / len(ids):.3f} (higher = better)  train {secs:.1f}s", flush=True)
+        n_gap = sum(op[0] == 2 for op in tok.ops)
+        n_del_t = sum(op[0] == 1 and op[1] in gap_ids(tok) for op in tok.ops)
+        live_t = sum(tok.is_template(i) for i in range(tok.vocab_size))
+        print(f"{name:36s} gap ops {n_gap:4d}, gap tokens deleted {n_del_t:4d}, final templates {live_t:4d} |", end=" ")
+        print(f"val bytes/token {len(val) / len(ids):.3f} (higher = better)  train {secs:.1f}s", flush=True)
 
-    best = max((n for n in res if n != "plain"), key=lambda n: res[n]["val_bpt"])
+    best = max((n for n in res if n.startswith("gaps")), key=lambda n: res[n]["val_bpt"])
     tok = res[best]["tok"]
     gain = res[best]["val_bpt"] / res["plain"]["val_bpt"] - 1
     print(f"\nbest gap config: {best}")

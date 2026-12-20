@@ -101,8 +101,15 @@ kinds of candidate compete on counts.
   length change is only bounded, not predicted exactly. Pair counts stay exact.
 * **Decoding:** a template emits its prefix and leaves its suffix pending; a plain token completes
   the unit and closes all pending holes of the chain.
-* **Not combined with recycling (yet).** On unseen input a deleted token could sit in a hole,
-  and expanding it would put several units there.
+* **Deleting templates (recycling).** A gap token expands to `[a, HOLE, b]`: deleting an occurrence
+  `z(x)` releases `x` back into the sequence, unfrozen. A pair template like `f(␣)` expands to
+  parts of which one is a template, and that part takes over the hole content.
+* **Tokens inside holes.** Training never deletes a token that currently sits in a hole (it
+  would put several units into one hole); such tokens are not recycling candidates, so length
+  predictions stay exact. On unseen input the encoder can still meet that case. It then
+  unfolds the enclosing templates, outermost first, one level at a time, until the occurrence
+  is top-level, and expands it. This rule is deterministic, and on training text it never fires,
+  so replay stays exact.
 
 **Myopia, and `gap_after`.** A gap merge and a pair merge both save one token now, but the gap
 also freezes its middle unit and so blocks future merges. Greedy counting cannot see that.

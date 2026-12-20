@@ -105,6 +105,8 @@ private:
     std::vector<uint8_t> arity_;   // 1 for templates
     std::vector<uint8_t> is_gap_;  // created by a GAP op
     std::vector<std::vector<tok_t>> flat_;     // current expansion of a live token into live tokens
+                                               // (templates: kHole or one template marks the hole)
+    std::vector<cnt_t> hole_count_;            // weighted occurrences sitting in a hole (not deletable)
     std::vector<std::vector<tok_t>> livepar_;  // live tokens whose flat_ contains this token (lazy)
     std::vector<std::vector<slot_t>> tokpos_;  // slots holding this token (lazy), non-byte tokens only
     std::vector<uint32_t> tokmark_;
@@ -151,7 +153,9 @@ private:
     void contrib(slot_t s, slot_t e, int sign, int push_mode);
     void add_pair(uint64_t key, cnt_t delta);
     void add_tok(tok_t t, cnt_t delta);
-    void replace(slot_t first, slot_t last, const tok_t* ns, int n);
+    void replace(slot_t first, slot_t last, const tok_t* ns, int n, slot_t hole = -1);
+    uint32_t unit_bytes(slot_t x) const;
+    cnt_t flat_tokens(tok_t k) const;
     void flush();
     cnt_t count_of(uint64_t key) const;
     bool heap_top(std::priority_queue<HeapEntry>& h, uint64_t& key, cnt_t& c);

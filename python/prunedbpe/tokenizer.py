@@ -59,7 +59,7 @@ class Tokenizer:
         recycle:          allow deleting tokens to reuse their slot (PrunedBPE); False = plain BPE.
         pretokenize:      "gpt2" (or a regex): split text into words first; tokens never cross
                           word boundaries. Trains on unique words weighted by count: much faster.
-        gaps:             also learn 1-gap template tokens like "(_)" (experimental; needs recycle=False).
+        gaps:             also learn 1-gap template tokens like "(_)" (experimental).
                           Encodings are then trees in prefix order: a template id is followed by
                           the tokens of the unit in its hole.
         gap_after:        gap merges compete only once the vocab is this full (fraction). A gap freezes
@@ -70,8 +70,6 @@ class Tokenizer:
         max_ops:          cap on the number of merge/delete ops.
         max_bytes:        train on a random sample of this many bytes (chunks of chunk_bytes).
         """
-        if gaps and recycle:
-            raise ValueError("gaps=True cannot be combined with recycling yet; pass recycle=False")
         if gaps and pretokenize:
             raise ValueError("gaps=True needs tokens across word boundaries; don't combine with pretokenize")
         docs = sample_documents(load_documents(data), max_bytes, chunk_bytes, seed)

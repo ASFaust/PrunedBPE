@@ -8,6 +8,9 @@
 // resolved left to right, matching greedy run handling), in O(n log n) regardless of vocab size.
 // GAP ops work the same way on skip-pairs (three consecutive units); their output is a tree,
 // written in prefix order (a template token is followed by the unit in its hole).
+// Deleting a template releases the unit in its hole back into the sequence. Deleting a token
+// that sits *in* a hole (possible on unseen input only; training never does it) first unfolds
+// the enclosing templates, outermost first, until the occurrence is top-level.
 #pragma once
 
 #include <array>
@@ -48,6 +51,7 @@ private:
     std::unordered_map<uint64_t, std::vector<int32_t>> merge_ranks_;
     std::vector<uint32_t> blen_;
     std::vector<uint8_t> arity_;  // internal ids
+    std::vector<uint8_t> is_gap_;
     std::vector<std::string> prefix_;  // external ids
     std::vector<uint8_t> ext_arity_;
     std::vector<int32_t> int_to_ext_;

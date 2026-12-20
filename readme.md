@@ -76,12 +76,14 @@ Training takes 3–5 s on the code corpus and 10–19 s on prose (one core); rec
 
 ## Gap tokens (experimental)
 
-`Tokenizer.train(..., recycle=False, gaps=True)` also learns 1-gap **templates** such as `(␣)`,
-`[␣]`, `"␣"` or `self.␣.`. An occurrence `( x )` becomes the template token followed by the
-tokens of `x` (prefix order), and one template collapses any nesting depth. With gaps held
-back until the vocab is 90% full (`gap_after`, the default), held-out compression of code
-improves by 1.5% over plain BPE at vocab 4096, and is unchanged on prose. Allowed from the start,
-gaps make compression much worse (see [docs/algorithm.md](docs/algorithm.md#gap-tokens-experimental)).
+`Tokenizer.train(..., gaps=True)` also learns 1-gap **templates** such as `(␣)`, `[␣]`, `"␣"`,
+`len(␣)` or `for ␣ in`. An occurrence `( x )` becomes the template token followed by the
+tokens of `x` (prefix order), and one template collapses any nesting depth. Recycling can
+delete templates again, which releases their hole content. Held-out code, vocab 4096,
+bytes/token (higher = better): plain 4.470, recycling 4.593, **gaps + recycling 4.666 (+4.4%)**.
+Prose is unchanged by gaps. Gaps compete only once the vocab is 90% full (`gap_after`); allowed
+from the start they make compression much worse (see
+[docs/algorithm.md](docs/algorithm.md#gap-tokens-experimental)).
 `tok.show(id)` prints a token with `␣` for the hole; `tok.is_template(id)` tells them apart.
 
 ## How it works

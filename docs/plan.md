@@ -37,10 +37,24 @@ Learned templates on code: `(␣)`, `[␣]`, `"␣"`, `<␣>`, `__␣__`, `self.
 on prose: `was ␣ed by`, `a ␣of`, `the ␣of the`. Discounting gap counts (`gap_scale` < 1) did
 not help on top of the late start.
 
+Gaps + recycling (done). Held-out code, vocab 4096, bytes/token (higher = better):
+
+| | without recycling | with recycling |
+|---|---|---|
+| no gaps | 4.470 | 4.593 (+2.8%) |
+| gaps after 90% | 4.535 (+1.5%) | 4.666 (+4.4%) |
+| gaps after 50% | 4.497 (+0.6%) | 4.663 (+4.3%) |
+| gaps from the start | 2.606 (−42%) | 2.698 (−40%) |
+
+The effects stack, and recycling repairs moderately early gaps (from 50%: ~2000 gap ops, ~1900
+gap tokens deleted again). It cannot repair gaps from the start: byte-level templates have huge
+counts, and the score of a deletion does not see what it unlocks. Released hole content can
+merge again, but those pairs have count 0 at decision time.
+
 Next for gaps:
-- Combine with recycling (needs a rule for deleting a token that sits in a hole, e.g. unfold the
-  enclosing gap first). Recycling could also undo early gaps that turn out harmful.
-- A less myopic gain estimate for gaps (charge the merges the frozen middle unit would have made).
+- Freeze cost / unlock gain (point 2): the same quantity in both directions. Charge a gap merge
+  for the merges its frozen middle unit loses, and credit a template deletion with the pairs its
+  released units would form.
 - Holes longer than one unit (would need a closing marker, which costs a token).
 
 Original design notes:
@@ -58,9 +72,7 @@ Decisions made while implementing v1:
 - Pair merges may involve one template: `f` + `(_)` gives `f(_)`. Two templates would give arity 2: not allowed.
 - Skip-pair counts include overlapping occurrences (`A A B B`), so they are an upper bound on what
   the merge achieves; pair counts stay exact. Gap merges apply left to right, in training and encoding alike.
-- v1: gaps and recycling are mutually exclusive. Deleting a token that sits in a hole on unseen
-  input would break the tree (the hole would then hold several units); a consistent rule
-  (unfold the enclosing gap first) is future work.
+- v1 had gaps and recycling mutually exclusive; resolved since (see "Gaps + recycling" above).
 
 ## Phase 4: evaluation
 Compression vs plain BPE and recycling-only at several vocab sizes; which gap tokens are
@@ -68,7 +80,7 @@ learned on code; training throughput; optionally LM perplexity per byte.
 
 ## Ideas queue (from discussion, not started)
 
-Order: ~~3 (pretokenization)~~ done → 1 (gaps + recycling) → 2 (gap freeze cost) → document frequency → count tokens.
+Order: ~~3 (pretokenization)~~ done → ~~1 (gaps + recycling)~~ done → 2 (gap freeze cost) → document frequency → count tokens.
 
 - **Gap freeze cost.** Charge a gap merge for the merges its frozen middle unit loses, e.g.
   from the counts of the pairs `(a, x)` / `(x, b)` it removes.

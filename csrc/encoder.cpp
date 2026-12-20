@@ -16,6 +16,7 @@ Encoder::Encoder(const std::vector<Op>& ops) : ops_(ops) {
         del_rank_.push_back(kNever);
         blen_.push_back(1);
         arity_.push_back(0);
+        is_gap_.push_back(0);
         alive.push_back(1);
     }
     auto live = [&](tok_t t) { return t >= 0 && t < tok_t(rule_.size()) && alive[t]; };
@@ -32,11 +33,11 @@ Encoder::Encoder(const std::vector<Op>& ops) : ops_(ops) {
             del_rank_.push_back(kNever);
             blen_.push_back(blen_[op.a] + blen_[op.b]);
             arity_.push_back(uint8_t(ar));
+            is_gap_.push_back(gap);
             alive.push_back(1);
             merge_ranks_[gap ? gap_key(op.a, op.b) : pair_key(op.a, op.b)].push_back(int32_t(r));
         } else if (op.kind == DELETE) {
             PBPE_CHECK(op.a >= kNumBytes && live(op.a), "op log: bad delete at op " + std::to_string(r));
-            PBPE_CHECK(!has_gaps_, "op log: deletions cannot be combined with gap ops");
             del_rank_[op.a] = int32_t(r);
             alive[op.a] = 0;
         } else {
@@ -78,8 +79,11 @@ Encoder::Encoder(const std::vector<Op>& ops) : ops_(ops) {
 }
 
 // What t consists of at time `time`: its rule, with parts deleted before `time` expanded.
+// A gap token's hole appears as kHole between its two parts.
 void Encoder::expand_at(tok_t t, int32_t time, std::vector<tok_t>& out) const {
-    for (tok_t c : rule_[t]) {
+    for (int i = 0; i < 2; ++i) {
+        if (i == 1 && is_gap_[t]) out.push_back(kHole);
+        const tok_t c = rule_[t][i];
         if (c < kNumBytes || del_rank_[c] >= time)
             out.push_back(c);
         else
@@ -93,7 +97,7 @@ std::vector<tok_t> Encoder::encode_internal(const std::string& text) const {
     PBPE_CHECK(n < (size_t(1) << 32), "input must be < 4 GiB");
 
     std::vector<tok_t> sym(n);
-    std::vector<slot_t> prv(n), nxt(n), child(n, -1);
+    std::vector<slot_t> prv(n), nxt(n), child(n, -1), parent(n, -1);
     std::vector<uint32_t> off(n);
     for (size_t i = 0; i < n; ++i) {
         sym[i] = tok_t(static_cast<unsigned char>(text[i]));
@@ -142,6 +146,66 @@ std::vector<tok_t> Encoder::encode_internal(const std::string& text) const {
         if (d != kNever) heap.push({(uint64_t(d) << 32) | off[p], p});
     };
 
+    auto unit_bytes = [&](slot_t x) {
+        uint32_t b = 0;
+        for (; x >= 0; x = child[x]) b += blen_[sym[x]];
+        return b;
+    };
+    // Replace the top-level unit p by the items ex (tokens, or kHole where p's hole content
+    // re-enters the list; without kHole the content moves to the template among ex).
+    auto expand_unit = [&](slot_t p, const std::vector<tok_t>& ex, int32_t r) {
+        const slot_t c = child[p], L = prv[p], R = nxt[p];
+        uint32_t o = off[p];
+        slot_t last = -1;
+        for (size_t i = 0; i < ex.size(); ++i) {
+            const tok_t t = ex[i];
+            slot_t s;
+            if (t == kHole) {
+                s = c;
+                parent[c] = -1;
+                o += unit_bytes(c);
+            } else {
+                s = p;
+                if (i > 0) {
+                    s = slot_t(sym.size());
+                    sym.push_back(-1);
+                    prv.push_back(-1);
+                    nxt.push_back(-1);
+                    off.push_back(0);
+                    child.push_back(-1);
+                    parent.push_back(-1);
+                }
+                sym[s] = t;
+                off[s] = o;
+                o += blen_[t];
+                child[s] = (c >= 0 && arity_[t] == 1) ? c : -1;
+                if (child[s] >= 0) {
+                    parent[c] = s;
+                    o += unit_bytes(c);  // the next item starts after the hole content
+                }
+            }
+            if (i > 0) {
+                nxt[last] = s;
+                prv[s] = last;
+            }
+            last = s;
+        }
+        prv[p] = L;  // ex[0] is always a token, placed at p
+        nxt[last] = R;
+        if (R >= 0) prv[R] = last;
+        for (slot_t x = p;; x = nxt[x]) {
+            if (x != c) push_delete(x);
+            if (x == last) break;
+        }
+        slot_t x = p;
+        for (int k = 0; k < 2 && prv[x] >= 0; ++k) x = prv[x];
+        for (;; x = nxt[x]) {
+            push_merge(x, r);
+            if (has_gaps_) push_gap(x, r);
+            if (x == last) break;
+        }
+    };
+
     for (size_t i = 0; i + 1 < n; ++i) push_merge(slot_t(i), -1);
     if (has_gaps_)
         for (size_t i = 0; i + 2 < n; ++i) push_gap(slot_t(i), -1);
@@ -157,6 +221,7 @@ std::vector<tok_t> Encoder::encode_internal(const std::string& text) const {
             if (q < 0 || sym[q] != op.b) continue;
             sym[p] = op.z;
             if (child[p] < 0) child[p] = child[q];
+            if (child[p] >= 0) parent[child[p]] = p;
             nxt[p] = nxt[q];
             if (nxt[q] >= 0) prv[nxt[q]] = p;
             sym[q] = -1;
@@ -169,40 +234,25 @@ std::vector<tok_t> Encoder::encode_internal(const std::string& text) const {
             if (s < 0 || sym[s] != op.b) continue;
             sym[p] = op.z;
             child[p] = q;
+            parent[q] = p;
             nxt[p] = nxt[s];
             if (nxt[s] >= 0) prv[nxt[s]] = p;
             prv[q] = nxt[q] = -1;
             sym[s] = -1;
             push_around(p, r);
+            push_delete(p);
         } else {
-            const auto& ex = expansion_[op.a];
-            const slot_t R = nxt[p];
-            uint32_t o = off[p];
-            slot_t last = p;
-            for (size_t i = 0; i < ex.size(); ++i) {
-                slot_t s = p;
-                if (i > 0) {
-                    s = slot_t(sym.size());
-                    sym.push_back(-1);
-                    prv.push_back(last);
-                    nxt.push_back(-1);
-                    off.push_back(0);
-                    child.push_back(-1);
-                    nxt[last] = s;
-                }
-                sym[s] = ex[i];
-                off[s] = o;
-                o += blen_[ex[i]];
-                last = s;
+            // On unseen input the occurrence may sit in a hole: unfold the enclosing templates,
+            // outermost first, until it is top-level. Training text never needs this.
+            std::vector<tok_t> scratch;
+            while (parent[p] >= 0) {
+                slot_t root = p;
+                while (parent[root] >= 0) root = parent[root];
+                scratch.clear();
+                expand_at(sym[root], r, scratch);
+                expand_unit(root, scratch, r);
             }
-            nxt[last] = R;
-            if (R >= 0) prv[R] = last;
-            slot_t x = prv[p] >= 0 ? prv[p] : p;
-            for (;; x = nxt[x]) {
-                push_merge(x, r);
-                if (x != prv[p]) push_delete(x);
-                if (x == last) break;
-            }
+            expand_unit(p, expansion_[op.a], r);
         }
     }
 

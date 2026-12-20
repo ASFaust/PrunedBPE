@@ -13,6 +13,8 @@ using slot_t = int32_t;  // index into the working-sequence arrays
 using cnt_t = int64_t;   // (weighted) counts
 
 constexpr int kNumBytes = 256;
+// In a token's expansion: where the hole content of a deleted gap token goes.
+constexpr tok_t kHole = -2;
 
 // Candidate keys: an adjacent pair (a, b), or a skip-pair (a, _, b) for gap merges (top bit set).
 // Both live in the same count table and heap, so they compete directly.
