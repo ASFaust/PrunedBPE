@@ -1,0 +1,134 @@
+[
+ {
+  "train_s": 0.7115897550011141,
+  "val_bpt": 3.387269107812842,
+  "vocab": 4096,
+  "corpus": "code",
+  "train_mb": 9.9,
+  "target_vocab": 4096,
+  "method": "hf-bpe (regex pretok)"
+ },
+ {
+  "train_s": 0.9595280989997264,
+  "val_bpt": 3.3858234952067474,
+  "vocab": 4096,
+  "ops": 3840,
+  "train_bpt": 3.46818610831378,
+  "encode_mb_s": 10.931939830671205,
+  "corpus": "code",
+  "train_mb": 9.9,
+  "target_vocab": 4096,
+  "method": "prunedbpe plain (gpt2 pretok)"
+ },
+ {
+  "train_s": 0.9944950329991116,
+  "val_bpt": 3.450939025849038,
+  "vocab": 4096,
+  "ops": 7170,
+  "train_bpt": 3.534068342121482,
+  "encode_mb_s": 10.65550166880916,
+  "corpus": "code",
+  "train_mb": 9.9,
+  "target_vocab": 4096,
+  "method": "prunedbpe recycle (gpt2 pretok)"
+ },
+ {
+  "train_s": 0.804608881000604,
+  "val_bpt": 3.8274766163513667,
+  "vocab": 16384,
+  "corpus": "code",
+  "train_mb": 9.9,
+  "target_vocab": 16384,
+  "method": "hf-bpe (regex pretok)"
+ },
+ {
+  "train_s": 0.9781854279990512,
+  "val_bpt": 3.8274766163513667,
+  "vocab": 16384,
+  "ops": 16128,
+  "train_bpt": 3.9975611570545833,
+  "encode_mb_s": 10.812749907053492,
+  "corpus": "code",
+  "train_mb": 9.9,
+  "target_vocab": 16384,
+  "method": "prunedbpe plain (gpt2 pretok)"
+ },
+ {
+  "train_s": 1.1168992980001349,
+  "val_bpt": 3.8326539731999976,
+  "vocab": 16384,
+  "ops": 29100,
+  "train_bpt": 4.027090338212025,
+  "encode_mb_s": 10.744767892422693,
+  "corpus": "code",
+  "train_mb": 9.9,
+  "target_vocab": 16384,
+  "method": "prunedbpe recycle (gpt2 pretok)"
+ },
+ {
+  "train_s": 1.9475295649990585,
+  "val_bpt": 3.5637473526846892,
+  "vocab": 4096,
+  "corpus": "prose",
+  "train_mb": 32.0,
+  "target_vocab": 4096,
+  "method": "hf-bpe (regex pretok)"
+ },
+ {
+  "train_s": 2.6694516229999863,
+  "val_bpt": 3.5639693515230797,
+  "vocab": 4096,
+  "ops": 3840,
+  "train_bpt": 3.5277316149294067,
+  "encode_mb_s": 13.302110387046968,
+  "corpus": "prose",
+  "train_mb": 32.0,
+  "target_vocab": 4096,
+  "method": "prunedbpe plain (gpt2 pretok)"
+ },
+ {
+  "train_s": 2.718436559998736,
+  "val_bpt": 3.6336638065175833,
+  "vocab": 4096,
+  "ops": 6262,
+  "train_bpt": 3.5999901724129977,
+  "encode_mb_s": 12.723743087607856,
+  "corpus": "prose",
+  "train_mb": 32.0,
+  "target_vocab": 4096,
+  "method": "prunedbpe recycle (gpt2 pretok)"
+ },
+ {
+  "train_s": 2.1247717650003324,
+  "val_bpt": 4.447567777669809,
+  "vocab": 16384,
+  "corpus": "prose",
+  "train_mb": 32.0,
+  "target_vocab": 16384,
+  "method": "hf-bpe (regex pretok)"
+ },
+ {
+  "train_s": 2.8004015879996587,
+  "val_bpt": 4.445701542059887,
+  "vocab": 16384,
+  "ops": 16128,
+  "train_bpt": 4.456626613238484,
+  "encode_mb_s": 12.544248461118755,
+  "corpus": "prose",
+  "train_mb": 32.0,
+  "target_vocab": 16384,
+  "method": "prunedbpe plain (gpt2 pretok)"
+ },
+ {
+  "train_s": 2.917751295999551,
+  "val_bpt": 4.493767427247379,
+  "vocab": 16384,
+  "ops": 27258,
+  "train_bpt": 4.519921397431677,
+  "encode_mb_s": 11.69335660020801,
+  "corpus": "prose",
+  "train_mb": 32.0,
+  "target_vocab": 16384,
+  "method": "prunedbpe recycle (gpt2 pretok)"
+ }
+]

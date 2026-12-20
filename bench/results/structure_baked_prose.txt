@@ -1,0 +1,11 @@
+prose: train 10.0 MB, val 1.09 MB, total vocab 4096, K=8  (val bytes/token, higher = better)
+BPE (gpt2 pretok) only                   val 3.621   [0s]
+V1 3682 + 400 tmpl + 0 baked + H         level1 3.547  +repeats 3.553  +templates 3.785  +long holes 3.811  +final repeats 3.811   [46s]
+V1 3689 + 400 tmpl + 0 baked             level1 3.548  +repeats 3.555  +templates 3.786  +long holes 3.788  +final repeats 3.788   [45s]
+V1 3689 + 300 tmpl + 100 baked           level1 3.548  +repeats 3.555  +templates 3.763  +long holes 3.853  +final repeats 3.853   [35s]
+   top baked: ·the␣·of×2  ·the␣·of×3  ·.␣·,×3  ·the␣·of·the×2  ·the␣·.×2  ·.␣·the×4  ·the␣·,×2  ·the␣·of×4  ·,␣·the×3  ·.␣·the×5
+V1 3689 + 200 tmpl + 200 baked           level1 3.548  +repeats 3.555  +templates 3.732  +long holes 3.866  +final repeats 3.866   [24s]
+   top baked: ·the␣·of×2  ·the␣·of×3  ·.␣·,×3  ·the␣·of·the×2  ·.␣·the×4  ·the␣·.×2  ·.␣·,×4  ·the␣·,×2  ·,␣·the×3  ·.␣·the×5
+V1 3682 + 300 tmpl + 100 baked + H       level1 3.547  +repeats 3.553  +templates 3.762  +long holes 3.855  +final repeats 3.855   [35s]
+   top baked: ·the␣·of×2  ·the␣·of×3  ·.␣·,×3  ·the␣·.×2  ·.␣·the×4  ·the␣·,×2  ·the␣·of×4  ·,␣·the×3  ·.␣·the×5  ·.␣·the×3
+V1 3589 + 500 tmpl + 0 baked             level1 3.529  +repeats 3.535  +templates 3.786  +long holes 3.789  +final repeats 3.789   [55s]

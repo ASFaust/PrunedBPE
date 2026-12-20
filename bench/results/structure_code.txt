@@ -1,0 +1,17 @@
+code: train 9.9 MB, val 0.61 MB, total vocab 4096, K=8  (val bytes/token, higher = better)
+BPE (gpt2 pretok) only             val 3.451   [0s]
+level1  4082 +    0 templates   level1 3.448  +repeats 3.449  +templates 3.449  +long holes 3.449  +final repeats 3.449   [1s]
+level1  3982 +  100 templates   level1 3.438  +repeats 3.439  +templates 3.912  +long holes 3.923  +final repeats 3.923   [12s]
+level1  3882 +  200 templates   level1 3.429  +repeats 3.429  +templates 4.007  +long holes 4.020  +final repeats 4.020   [22s]
+level1  3682 +  400 templates   level1 3.406  +repeats 3.407  +templates 4.097  +long holes 4.115  +final repeats 4.115   [42s]
+level1  3282 +  800 templates   level1 3.347  +repeats 3.348  +templates 4.140  +long holes 4.160  +final repeats 4.160   [79s]
+  templates (first 12, then most used on val):
+    ·#␣·0  (␣,  ·#␣·0x  _␣_  ↵···␣x  '␣·'  n'␣·'  (␣)  ·LATIN␣·LETTER  .␣_  ,␣·#  ,␣·#·
+    (␣, (587)  ↵····'␣' (432)  _␣_ (414)  =␣, (366)  ,␣, (284)  ↵···␣x (249)  ·=␣. (229)  ·LATIN␣·LETTER (225)  .␣_ (211)  ↵···␣u01 (210)  '·····#␣·0x (192)  ,␣·#· (186)
+  val examples:
+     ↵··· · ] ↵↵ ↵from⟨·base 64⟩·import ·encode bytes ·as
+     ·mark object ·too ). ↵⟨""" )⟨↵⟩↵ ################################################################ 3×[####] ##⟩↵# ·D es cript
+     ·valid ·name .⟨↵···⟩·if ·isinstance (⟨field _⟨names⟩, ·str⟩):↵······· ·field _⟨names⟩·= ·field
+     ·function ·was ·replace d ↵_⟨format warning⟩_ or ig ·=
+     ·op ·is⟨·L IT ER AL⟩:↵··········· ·e mit (⟨a v⟩)↵······· ·elif ·op ·is
+     ·' il sh ift ',·'⟨i m at m ul⟩', ·' i mod

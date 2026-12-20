@@ -1,0 +1,35 @@
+[
+ {
+  "train_s": 0.5376978579988645,
+  "val_bpt": 3.387269107812842,
+  "vocab": 4096,
+  "corpus": "code",
+  "train_mb": 9.9,
+  "target_vocab": 4096,
+  "method": "hf-bpe (regex pretok)"
+ },
+ {
+  "train_s": 3.205334397000115,
+  "val_bpt": 4.470147414090618,
+  "vocab": 4096,
+  "ops": 3840,
+  "train_bpt": 4.502462037204598,
+  "encode_mb_s": 6.153762789745555,
+  "corpus": "code",
+  "train_mb": 9.9,
+  "target_vocab": 4096,
+  "method": "prunedbpe plain"
+ },
+ {
+  "train_s": 3.656246837999788,
+  "val_bpt": 4.593409615621223,
+  "vocab": 4096,
+  "ops": 6976,
+  "train_bpt": 4.667318834318226,
+  "encode_mb_s": 4.93984493234999,
+  "corpus": "code",
+  "train_mb": 9.9,
+  "target_vocab": 4096,
+  "method": "prunedbpe recycle"
+ }
+]

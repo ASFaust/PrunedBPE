@@ -28,8 +28,10 @@ def prose(max_mb: int) -> None:
     (DATA / "prose_val.txt").write_text(fetch("validation-00000-of-00001.parquet"), encoding="utf-8")
 
 
-def code() -> None:
-    stdlib = Path(sysconfig.get_paths()["stdlib"])
+def code(stdlib=None) -> None:
+    # The corpus depends on the Python version (results in docs: Python 3.12.3 on Linux).
+    stdlib = Path(stdlib or sysconfig.get_paths()["stdlib"])
+    print(f"code corpus from {stdlib} (Python {sys.version.split()[0]})", file=sys.stderr)
     files = sorted(p for p in stdlib.rglob("*.py") if "site-packages" not in p.parts)
     random.Random(0).shuffle(files)
     n_val = len(files) // 20
@@ -46,9 +48,10 @@ def code() -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--prose-mb", type=int, default=200)
+    ap.add_argument("--stdlib", help="stdlib directory to use for the code corpus (default: this Python's)")
     args = ap.parse_args()
     DATA.mkdir(exist_ok=True)
-    code()
+    code(args.stdlib)
     prose(args.prose_mb)
     for p in sorted(DATA.glob("*.txt")):
         print(f"{p.name:20s} {p.stat().st_size / 2**20:8.1f} MB", file=sys.stderr)

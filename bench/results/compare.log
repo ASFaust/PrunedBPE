@@ -1,0 +1,39 @@
+{"train_s": 0.5072082850001607, "val_bpt": 2.5762555001704848, "vocab": 1024, "corpus": "code", "train_mb": 9.9, "target_vocab": 1024, "method": "hf-bpe (regex pretok)"}
+{"train_s": 2.5853607799999736, "val_bpt": 2.939158462151173, "vocab": 1024, "ops": 768, "train_bpt": 2.924947195704727, "encode_mb_s": 8.057944487897034, "corpus": "code", "train_mb": 9.9, "target_vocab": 1024, "method": "prunedbpe plain"}
+{"train_s": 2.6525490709991573, "val_bpt": 3.0417337627482555, "vocab": 1024, "ops": 1476, "train_bpt": 3.045779235102955, "encode_mb_s": 6.748252692676507, "corpus": "code", "train_mb": 9.9, "target_vocab": 1024, "method": "prunedbpe recycle"}
+{"train_s": 0.5869921359990258, "val_bpt": 3.387269107812842, "vocab": 4096, "corpus": "code", "train_mb": 9.9, "target_vocab": 4096, "method": "hf-bpe (regex pretok)"}
+{"train_s": 3.7108148589995835, "val_bpt": 4.470147414090618, "vocab": 4096, "ops": 3840, "train_bpt": 4.502462037204598, "encode_mb_s": 6.279782517506445, "corpus": "code", "train_mb": 9.9, "target_vocab": 4096, "method": "prunedbpe plain"}
+{"train_s": 3.63977455299937, "val_bpt": 4.593409615621223, "vocab": 4096, "ops": 6976, "train_bpt": 4.667318834318226, "encode_mb_s": 5.068145051992491, "corpus": "code", "train_mb": 9.9, "target_vocab": 4096, "method": "prunedbpe recycle"}
+{"train_s": 0.6970105220007099, "val_bpt": 3.8274766163513667, "vocab": 16384, "corpus": "code", "train_mb": 9.9, "target_vocab": 16384, "method": "hf-bpe (regex pretok)"}
+{"train_s": 5.103688510000211, "val_bpt": 6.2680334992494275, "vocab": 16384, "ops": 16128, "train_bpt": 6.5181783792740156, "encode_mb_s": 5.404118757177572, "corpus": "code", "train_mb": 9.9, "target_vocab": 16384, "method": "prunedbpe plain"}
+{"train_s": 5.249872633999985, "val_bpt": 6.641788233324264, "vocab": 16384, "ops": 35810, "train_bpt": 6.926834065342627, "encode_mb_s": 4.188547248929791, "corpus": "code", "train_mb": 9.9, "target_vocab": 16384, "method": "prunedbpe recycle"}
+{"train_s": 1.440671062000547, "val_bpt": 2.5797032180684374, "vocab": 1024, "corpus": "prose", "train_mb": 32.0, "target_vocab": 1024, "method": "hf-bpe (regex pretok)"}
+{"train_s": 9.986076564999166, "val_bpt": 2.637038675866646, "vocab": 1024, "ops": 768, "train_bpt": 2.6366907842895047, "encode_mb_s": 6.802578965808712, "corpus": "prose", "train_mb": 32.0, "target_vocab": 1024, "method": "prunedbpe plain"}
+{"train_s": 10.409006071000476, "val_bpt": 2.68883061218735, "vocab": 1024, "ops": 1124, "train_bpt": 2.676108292862043, "encode_mb_s": 5.190835492881416, "corpus": "prose", "train_mb": 32.0, "target_vocab": 1024, "method": "prunedbpe recycle"}
+{"train_s": 1.6141295000015816, "val_bpt": 3.5637473526846892, "vocab": 4096, "corpus": "prose", "train_mb": 32.0, "target_vocab": 4096, "method": "hf-bpe (regex pretok)"}
+{"train_s": 13.443979400999524, "val_bpt": 3.8271723861127835, "vocab": 4096, "ops": 3840, "train_bpt": 3.788324852407504, "encode_mb_s": 4.210627161547429, "corpus": "prose", "train_mb": 32.0, "target_vocab": 4096, "method": "prunedbpe plain"}
+{"train_s": 14.120809114001531, "val_bpt": 3.881806955884548, "vocab": 4096, "ops": 5700, "train_bpt": 3.8395893017424743, "encode_mb_s": 3.9059534277452386, "corpus": "prose", "train_mb": 32.0, "target_vocab": 4096, "method": "prunedbpe recycle"}
+{"train_s": 1.7467968479995761, "val_bpt": 4.447567777669809, "vocab": 16384, "corpus": "prose", "train_mb": 32.0, "target_vocab": 16384, "method": "hf-bpe (regex pretok)"}
+{"train_s": 18.898956962999364, "val_bpt": 5.250120442125838, "vocab": 16384, "ops": 16128, "train_bpt": 5.226249095456552, "encode_mb_s": 3.805693549344418, "corpus": "prose", "train_mb": 32.0, "target_vocab": 16384, "method": "prunedbpe plain"}
+{"train_s": 19.34743417500067, "val_bpt": 5.254701341403491, "vocab": 16384, "ops": 23110, "train_bpt": 5.259296400655609, "encode_mb_s": 3.481937287046986, "corpus": "prose", "train_mb": 32.0, "target_vocab": 16384, "method": "prunedbpe recycle"}
+
+| corpus | vocab | method | val bytes/token | train time |
+|---|---|---|---|---|
+| code (9.9 MB) | 1024 | hf-bpe (regex pretok) | 2.576 | 0.5s |
+| code (9.9 MB) | 1024 | prunedbpe plain | 2.939 | 2.6s |
+| code (9.9 MB) | 1024 | prunedbpe recycle | 3.042 | 2.7s |
+| code (9.9 MB) | 4096 | hf-bpe (regex pretok) | 3.387 | 0.6s |
+| code (9.9 MB) | 4096 | prunedbpe plain | 4.470 | 3.7s |
+| code (9.9 MB) | 4096 | prunedbpe recycle | 4.593 | 3.6s |
+| code (9.9 MB) | 16384 | hf-bpe (regex pretok) | 3.827 | 0.7s |
+| code (9.9 MB) | 16384 | prunedbpe plain | 6.268 | 5.1s |
+| code (9.9 MB) | 16384 | prunedbpe recycle | 6.642 | 5.2s |
+| prose (32.0 MB) | 1024 | hf-bpe (regex pretok) | 2.580 | 1.4s |
+| prose (32.0 MB) | 1024 | prunedbpe plain | 2.637 | 10.0s |
+| prose (32.0 MB) | 1024 | prunedbpe recycle | 2.689 | 10.4s |
+| prose (32.0 MB) | 4096 | hf-bpe (regex pretok) | 3.564 | 1.6s |
+| prose (32.0 MB) | 4096 | prunedbpe plain | 3.827 | 13.4s |
+| prose (32.0 MB) | 4096 | prunedbpe recycle | 3.882 | 14.1s |
+| prose (32.0 MB) | 16384 | hf-bpe (regex pretok) | 4.448 | 1.7s |
+| prose (32.0 MB) | 16384 | prunedbpe plain | 5.250 | 18.9s |
+| prose (32.0 MB) | 16384 | prunedbpe recycle | 5.255 | 19.3s |

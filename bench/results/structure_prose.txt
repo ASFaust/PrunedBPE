@@ -1,0 +1,17 @@
+prose: train 10.0 MB, val 1.09 MB, total vocab 4096, K=8  (val bytes/token, higher = better)
+BPE (gpt2 pretok) only             val 3.621   [0s]
+level1  4082 +    0 templates   level1 3.618  +repeats 3.625  +templates 3.625  +long holes 3.625  +final repeats 3.625   [1s]
+level1  3982 +  100 templates   level1 3.600  +repeats 3.607  +templates 3.746  +long holes 3.766  +final repeats 3.766   [13s]
+level1  3882 +  200 templates   level1 3.580  +repeats 3.586  +templates 3.767  +long holes 3.791  +final repeats 3.791   [25s]
+level1  3682 +  400 templates   level1 3.547  +repeats 3.553  +templates 3.785  +long holes 3.811  +final repeats 3.811   [47s]
+level1  3282 +  800 templates   level1 3.464  +repeats 3.470  +templates 3.766  +long holes 3.790  +final repeats 3.790   [85s]
+  templates (first 12, then most used on val):
+    ·the␣·of  ·,␣·the  ·the␣·.  ·the␣·,  ·=␣·↵  ·.␣·=  ·.␣·=·=  ·a␣·of  ·.␣·the  ·.␣·The  ·the␣·'  s␣·the
+    ·,␣·the (524)  ·.␣·The (302)  ·the␣·of (297)  ·the␣·of·the (273)  ·.␣·=·= (234)  ·a␣·of (229)  s␣·the (222)  ·=␣·↵ (221)  ·the␣·'s (221)  ·.␣·the (213)  ·to␣·the (198)  ·,␣ing (193)
+  val examples:
+     ·.⟨·It⟩·is ·clos ely ·related ·to·the⟨·American ·l ob ster⟩·, ·H . ·am
+     ·test ing⟨·in⟩·the ·w ake ·of⟨·R ich m ond⟩·'s ·death ·.⟨·↵⟩·=·= ·Le
+     ·Ch im o io 3×[·=] ·↵ ·Because ·Z
+     ·E ll ison ·↵ 4×[·=] ·England 4×[·=] ·↵
+     ·piec es⟨·in⟩·a ·g ale ·.·The⟨l ne th am ·w ind m ill⟩·was ·pur ch ased
+     ·re ·being ·hon ored ·as·a⟨·refer ence ·point ·in⟨·culture⟩·. ·" ·He ·described ·the⟨·pl⟩ot⟩·of ·the⟨·episode⟩·as ·"⟨·great⟩·" ·,⟨·add⟩ing

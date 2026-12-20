@@ -2,6 +2,32 @@
 
 Goal: make PrunedBPE usable (clean API, fast training) and try gap tokens.
 
+## Current state and next steps (2026-12-20, handoff to the research server)
+
+Done and on `master`: fast incremental engine with recycling, Python API, gap tokens (+ freeze
+cost), native multithreaded GPT-2 pretokenizer, visualization, structure-level prototypes, and
+the agreed framing in [framework.md](framework.md).
+
+In progress: **counters as learnable rules** (`R_n(x) = x … x`, n <= K), developed in the
+reference implementation `experiments/rules/rules.py` (Python, full recount per step, exact
+simulated replace; plain BPE matches the C++ engine exactly). Results so far:
+`bench/results/rules_ref.txt` (RESULTS_PLACEHOLDER)
+
+Next steps, in order:
+1. Read the 64 KB reference results: does the freeze cost lift gaps + counters above merges +
+   recycling? If close, repeat on a second sample before deciding (64 KB is noisy).
+2. Settle the scoring in the reference: check the freeze-cost estimate against the true effect
+   (simulate both ways, compare the length a few steps later); add the missing terms (edge pairs
+   of counter runs, document frequency instead of min count); compare a sampled unlock
+   estimate with the exact simulated one.
+3. Only then the efficient implementation in the engine: a run histogram `H[x][L]` gives the
+   exact gain of every `R_n` in O(K) per step and stays consistent with run-aware `(x, x)` pair
+   counts; removal cost as a running sum per counter; freeze cost at run edges and unlock gain
+   sampled like for gaps; then encoder / decoder / file format. Use the reference as a test
+   oracle (identical op sequences on small corpora).
+4. Later: extension rules (merging a unit that has arguments with a neighbour, e.g.
+   `([R3 A], B)`), long gaps, document frequency.
+
 ## Phase 0: harness (done)
 - `bench/prepare_data.py`: WikiText-103 (prose) and the Python stdlib (code), with held-out splits, in `data/`.
 - `bench/compare.py`: held-out bytes/token and training time vs HF `tokenizers`.

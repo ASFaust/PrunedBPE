@@ -117,6 +117,8 @@ csrc/          C++ core: trainer (incremental engine), encoder (op-log replay), 
 tools/         visualize.py (tokenization pictures), Unicode table generator
 python/        the prunedbpe package (Tokenizer, corpus loading/sampling)
 tests/         pytest suite (plain mode is checked op by op against a naive reference)
-bench/         data preparation, benchmarks, run_limited.sh (resource caps)
-docs/          algorithm and plan
+bench/         data preparation, benchmarks, run_limited.sh (resource caps), results/
+experiments/   research prototypes: rules/ (reference implementation of the full action set:
+               merges, gaps, counters), structure/ (structure rules on word-bounded BPE)
+docs/          framework (the model), algorithm (the engine), plan (status, next steps)
 ```

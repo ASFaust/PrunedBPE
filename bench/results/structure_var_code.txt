@@ -1,0 +1,6 @@
+code: train 9.9 MB, vocab 4096 (val bytes/token, higher = better)
+BPE (gpt2 pretok) only           3.451
+V1 3696 + 400 tmpl (K=1)         4.098   hole lengths 1..K: [400]   [41s]
+V1 3693 + 400 tmpl (K=4)         4.049   hole lengths 1..K: [273, 57, 39, 31]   [134s]
+V1 3689 + 400 tmpl (K=8)         4.034   hole lengths 1..K: [270, 47, 31, 18, 13, 7, 6, 8]   [265s]
+    ·#␣·0  (␣,  ·#␣·0x  '␣4·->  _␣_  ↵···␣x  '␣·'  n'␣·'  (␣)  ·LATIN␣·LETTER  .␣_  ,␣·#  ,␣·#·  :␣x  ·=␣.  ):␣·"""  ',␣·'  ,␣,  \n'␣·'  ·'␣·'  ↵·······␣.  ↵···␣u  .␣(  _␣·=  '␣3·->  ↵···␣5↵···  ↵·······␣·self  (␣):  =␣,  .␣.

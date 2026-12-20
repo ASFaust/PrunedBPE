@@ -1,0 +1,11 @@
+code: train 9.9 MB, val 0.61 MB, total vocab 4096, K=8  (val bytes/token, higher = better)
+BPE (gpt2 pretok) only                   val 3.451   [0s]
+V1 3682 + 400 tmpl + 0 baked + H         level1 3.406  +repeats 3.407  +templates 4.097  +long holes 4.115  +final repeats 4.115   [42s]
+V1 3689 + 400 tmpl + 0 baked             level1 3.407  +repeats 3.408  +templates 4.098  +long holes 4.100  +final repeats 4.100   [43s]
+V1 3689 + 300 tmpl + 100 baked           level1 3.407  +repeats 3.408  +templates 4.049  +long holes 4.109  +final repeats 4.109   [32s]
+   top baked: ,␣,×2  _␣_×3  _␣_×2  (␣,×2  _␣_×4  (␣)×2  ·->␣↵···×2  _␣_×8  _␣_×5  ↵·······␣·=×2
+V1 3689 + 200 tmpl + 200 baked           level1 3.407  +repeats 3.408  +templates 3.976  +long holes 4.063  +final repeats 4.063   [22s]
+   top baked: ,␣,×2  _␣_×3  ↵·······␣.×2  _␣_×2  (␣,×2  ↵·······␣·=×2  _␣_×4  _␣·=×2  _␣_×5  [␣]×3
+V1 3682 + 300 tmpl + 100 baked + H       level1 3.406  +repeats 3.407  +templates 4.048  +long holes 4.116  +final repeats 4.116   [32s]
+   top baked: ,␣,×2  _␣_×3  _␣_×2  (␣,×2  _␣_×4  (␣)×2  ·->␣↵···×2  _␣_×8  _␣_×5  ↵·······␣·=×2
+V1 3589 + 500 tmpl + 0 baked             level1 3.397  +repeats 3.398  +templates 4.135  +long holes 4.137  +final repeats 4.137   [53s]
