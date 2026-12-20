@@ -17,8 +17,12 @@ Goal: make PrunedBPE usable (clean API, fast training) and try gap tokens.
 - Sampling via `max_bytes` / `chunk_bytes`.
 - Tests: `pytest` (plain mode checked op by op against a naive reference BPE).
 
-Open: optional pretokenization (word counts as weights; the engine already supports
-weighted documents), a shortest-segmentation encoder as a comparison.
+Pretokenization (done): GPT-2-style regex (lossless on arbitrary bytes), training on unique
+words weighted by count, streamed counting (bounded memory), cached per-word encoding. Plain mode
+then matches HF `tokenizers` to 3 decimals; recycling adds +0.2% to +2.0%.
+
+Open: a shortest-segmentation encoder as a comparison; faster regex splitting (now ~90% of
+training time on large corpora; could move to C++ or run in parallel).
 
 ## Phase 3: gap tokens (v1 done, experimental)
 
@@ -64,7 +68,7 @@ learned on code; training throughput; optionally LM perplexity per byte.
 
 ## Ideas queue (from discussion, not started)
 
-Order: 3 (pretokenization) → 1 (gaps + recycling) → 2 (gap freeze cost) → document frequency → count tokens.
+Order: ~~3 (pretokenization)~~ done → 1 (gaps + recycling) → 2 (gap freeze cost) → document frequency → count tokens.
 
 - **Gap freeze cost.** Charge a gap merge for the merges its frozen middle unit loses, e.g.
   from the counts of the pairs `(a, x)` / `(x, b)` it removes.

@@ -46,9 +46,9 @@ def hf_bpe(train, val, vocab, regex):
     return dict(train_s=secs, val_bpt=len(val) / n, vocab=tk.get_vocab_size())
 
 
-def ours(train, val, vocab, recycle):
+def ours(train, val, vocab, recycle, pretokenize=None):
     t0 = time.perf_counter()
-    tok = Tokenizer.train([train], vocab, recycle=recycle)
+    tok = Tokenizer.train([train], vocab, recycle=recycle, pretokenize=pretokenize)
     secs = time.perf_counter() - t0
     t1 = time.perf_counter()
     n = len(tok.encode(val))
@@ -61,6 +61,8 @@ METHODS = {
     "hf-bpe (regex pretok)": lambda tr, va, v: hf_bpe(tr, va, v, True),
     "prunedbpe plain": lambda tr, va, v: ours(tr, va, v, False),
     "prunedbpe recycle": lambda tr, va, v: ours(tr, va, v, True),
+    "prunedbpe plain (gpt2 pretok)": lambda tr, va, v: ours(tr, va, v, False, "gpt2"),
+    "prunedbpe recycle (gpt2 pretok)": lambda tr, va, v: ours(tr, va, v, True, "gpt2"),
 }
 
 

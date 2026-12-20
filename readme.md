@@ -23,7 +23,7 @@ pip install .            # or: pip install -e .  (development)
 ```python
 from prunedbpe import Tokenizer
 
-tok = Tokenizer.train("corpus.txt", vocab_size=8192, max_bytes=64 * 2**20, verbose=True)
+tok = Tokenizer.train("corpus.txt", vocab_size=8192, pretokenize="gpt2", verbose=True)
 ids = tok.encode("def __init__(self):")
 text = tok.decode(ids)
 tok.save("tok.json")
@@ -31,16 +31,35 @@ tok = Tokenizer.load("tok.json")
 ```
 
 `train` takes paths, `str`/`bytes`, or an iterable of those (one document each; pairs never
-cross documents). Options: `recycle=False` for plain BPE, `min_count` (every token covers at
-least this many occurrences when created), `max_bytes` / `chunk_bytes` / `seed` to train on a
-random sample. Encoding replays the training history, so it reproduces exactly what training
+cross documents). Options:
+- `pretokenize="gpt2"` (or your own regex): split into words first, so tokens never cross word
+  boundaries. Training then runs on the unique words weighted by count. 200 MB of text trains in
+  about 17 s with 0.4 GB of memory, almost all of it spent in the regex.
+- `recycle=False` for plain BPE.
+- `min_count`: every token covers at least this many occurrences when created.
+- `max_bytes` / `chunk_bytes` / `seed`: train on a random sample.
+ Encoding replays the training history, so it reproduces exactly what training
 did to the training text. `encode_batch` runs on several threads.
 
 ## Results
 
 Held-out **bytes per token** (higher = better compression), same vocab size. Code: Python
 stdlib, 9.9 MB. Prose: WikiText-103, first 32 MB. Reproduce with `bench/prepare_data.py`
-and `bench/compare.py`.
+and `bench/compare.py` (run it through `bench/run_limited.sh`).
+
+**With word pretokenization (like for like with HF `tokenizers`):**
+
+| corpus | vocab | HF BPE | PrunedBPE, plain | PrunedBPE, recycle | gain over HF |
+|---|---|---|---|---|---|
+| code  | 4096  | 3.387 | 3.386 | 3.451 | +1.9% |
+| code  | 16384 | 3.827 | 3.827 | 3.833 | +0.2% |
+| prose | 4096  | 3.564 | 3.564 | 3.634 | +2.0% |
+| prose | 16384 | 4.448 | 4.446 | 4.494 | +1.0% |
+
+Plain mode reproduces HF's BPE almost exactly, so the gain comes from recycling alone. On the full
+200 MB of prose at vocab 32768: 4.776 → 4.817 (+0.9%).
+
+**Without pretokenization** (tokens may span words, e.g. indentation + keyword):
 
 | corpus | vocab | HF BPE (regex pretok.) | plain BPE | PrunedBPE | gain over plain |
 |---|---|---|---|---|---|
@@ -51,9 +70,8 @@ and `bench/compare.py`.
 | prose | 4096  | 3.564 | 3.827 | 3.882 | +1.4% |
 | prose | 16384 | 4.448 | 5.250 | 5.255 | +0.1% |
 
-"Plain BPE" is this library with `recycle=False`: same engine, no word pretokenization.
-HF `tokenizers` splits text into words first, so its tokens never span word boundaries. That
-explains the gap to the other two columns, and it is not a like-for-like comparison.
+"Plain BPE" is this library with `recycle=False`. The HF column is pretokenized and included only
+for scale: without pretokenization, tokens can be much longer.
 Training takes 3–5 s on the code corpus and 10–19 s on prose (one core); recycling adds little.
 
 ## Gap tokens (experimental)

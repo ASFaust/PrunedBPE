@@ -7,6 +7,7 @@ import time
 from typing import Iterable, List, Optional, Sequence, Tuple, Union
 
 from . import _core
+from . import pretokenize as pretok
 from .corpus import Data, load_documents, sample_documents
 
 FORMAT = "prunedbpe"
@@ -20,9 +21,15 @@ class Tokenizer:
     ``encode`` reproduces exactly what training did to the training corpus.
     """
 
-    def __init__(self, ops: Sequence[Sequence[int]], meta: Optional[dict] = None):
+    _CACHE_LIMIT = 1 << 20  # pretokenized pieces whose encoding is cached
+
+    def __init__(self, ops: Sequence[Sequence[int]], meta: Optional[dict] = None,
+                 pretokenize: Optional[str] = None):
         self._encoder = _core.Encoder([tuple(op) for op in ops])
         self.meta = dict(meta or {})
+        self.pretokenize = pretokenize  # regex (or a name from pretokenize.PATTERNS), None = off
+        self._pattern = pretok.compile_pattern(pretokenize) if pretokenize else None
+        self._cache: dict = {}
 
     # ------------------------------------------------------------------ training
     @classmethod
@@ -32,6 +39,7 @@ class Tokenizer:
         vocab_size: int,
         *,
         recycle: bool = True,
+        pretokenize: Optional[str] = None,
         gaps: bool = False,
         gap_after: float = 0.9,
         gap_scale: float = 1.0,
@@ -49,6 +57,8 @@ class Tokenizer:
 
         data:             path(s), text/bytes, or an iterable of those (one document each).
         recycle:          allow deleting tokens to reuse their slot (PrunedBPE); False = plain BPE.
+        pretokenize:      "gpt2" (or a regex): split text into words first; tokens never cross
+                          word boundaries. Trains on unique words weighted by count: much faster.
         gaps:             also learn 1-gap template tokens like "(_)" (experimental; needs recycle=False).
                           Encodings are then trees in prefix order: a template id is followed by
                           the tokens of the unit in its hole.
@@ -62,14 +72,20 @@ class Tokenizer:
         """
         if gaps and recycle:
             raise ValueError("gaps=True cannot be combined with recycling yet; pass recycle=False")
+        if gaps and pretokenize:
+            raise ValueError("gaps=True needs tokens across word boundaries; don't combine with pretokenize")
         docs = sample_documents(load_documents(data), max_bytes, chunk_bytes, seed)
         n_bytes = sum(len(d) for d in docs)
         t0 = time.perf_counter()
-        trainer = _core.Trainer(docs, gaps=gaps)
+        weights = []
+        if pretokenize:
+            counts = pretok.count_pieces(docs, pretok.compile_pattern(pretokenize))
+            docs, weights = list(counts.keys()), list(counts.values())
+        trainer = _core.Trainer(docs, weights, gaps=gaps)
         t_init = time.perf_counter() - t0
         if verbose:
-            print(f"[prunedbpe] {n_bytes / 2**20:.1f} MiB in {len(docs)} docs, indexed in {t_init:.1f}s",
-                  file=sys.stderr)
+            what = f"{len(docs)} unique words" if pretokenize else f"{len(docs)} docs"
+            print(f"[prunedbpe] {n_bytes / 2**20:.1f} MiB, {what}, indexed in {t_init:.1f}s", file=sys.stderr)
 
         n_ops = 0
 
@@ -96,18 +112,35 @@ class Tokenizer:
             print(f"\n[prunedbpe] {len(ops)} ops in {t_train:.1f}s, final vocab {trainer.live_tokens}, "
                   f"bytes/token {n_bytes / max(trainer.length, 1):.3f}", file=sys.stderr)
         meta = dict(
-            vocab_size=vocab_size, recycle=recycle, gaps=gaps, gap_after=gap_after, gap_scale=gap_scale, min_count=min_count, min_recycle_gain=min_recycle_gain,
+            vocab_size=vocab_size, recycle=recycle, pretokenize=pretokenize, gaps=gaps, gap_after=gap_after, gap_scale=gap_scale, min_count=min_count, min_recycle_gain=min_recycle_gain,
             max_ops=max_ops, max_bytes=max_bytes, chunk_bytes=chunk_bytes, seed=seed,
-            train_bytes=n_bytes, train_tokens=trainer.length, train_seconds=round(t_train, 3),
+            train_bytes=n_bytes, train_tokens=trainer.length, train_seconds=round(t_train + t_init, 3),
         )
-        tok = cls(ops, meta)
+        tok = cls(ops, meta, pretokenize=pretokenize)
         return (tok, trainer) if _return_trainer else tok
 
     # ------------------------------------------------------------------ encoding
     def encode(self, data: Union[str, bytes]) -> List[int]:
-        return self._encoder.encode(data)
+        if self._pattern is None:
+            return self._encoder.encode(data)
+        if isinstance(data, str):
+            data = data.encode("utf-8")
+        pieces = pretok.split(data, self._pattern)
+        cache = self._cache
+        misses = list({p for p in pieces if p not in cache})
+        if misses:
+            if len(cache) + len(misses) > self._CACHE_LIMIT:
+                cache.clear()
+            for p, ids in zip(misses, self._encoder.encode_batch(misses, 0 if len(misses) > 2000 else 1)):
+                cache[p] = ids
+        out: List[int] = []
+        for p in pieces:
+            out.extend(cache[p])
+        return out
 
     def encode_batch(self, data: Iterable[Union[str, bytes]], threads: int = 0) -> List[List[int]]:
+        if self._pattern is not None:
+            return [self.encode(d) for d in data]
         return self._encoder.encode_batch(list(data), threads)
 
     def decode_bytes(self, ids: Sequence[int]) -> bytes:
@@ -150,7 +183,8 @@ class Tokenizer:
         ops = []
         for kind, a, b, _z in self.ops:
             ops.append([a, b] if kind == _core.MERGE else [a, b, "gap"] if kind == _core.GAP else [a])
-        return {"format": FORMAT, "version": FORMAT_VERSION, "meta": self.meta, "ops": ops}
+        return {"format": FORMAT, "version": FORMAT_VERSION, "meta": self.meta,
+                "pretokenize": pretok.PATTERNS.get(self.pretokenize, self.pretokenize), "ops": ops}
 
     @classmethod
     def from_dict(cls, d: dict) -> "Tokenizer":
@@ -168,7 +202,7 @@ class Tokenizer:
                 ops.append((_core.DELETE, op[0], -1, -1))
             else:
                 raise ValueError(f"bad op {op!r}")
-        return cls(ops, d.get("meta"))
+        return cls(ops, d.get("meta"), pretokenize=d.get("pretokenize"))
 
     def save(self, path) -> None:
         with open(path, "w") as f:
@@ -184,7 +218,7 @@ class Tokenizer:
 
     def __setstate__(self, state):
         other = Tokenizer.from_dict(state)
-        self._encoder, self.meta = other._encoder, other.meta
+        self.__dict__.update(other.__dict__)
 
     def __repr__(self) -> str:
         return f"Tokenizer(vocab_size={self.vocab_size}, ops={len(self.ops)})"

@@ -172,3 +172,41 @@ def test_invalid_op_log_rejected():
         _core.Encoder([(0, 97, 98, 300)])  # ids must be consecutive from 256
     with pytest.raises(RuntimeError):
         _core.Encoder([(1, 97, -1, -1)])  # bytes cannot be deleted
+
+
+# ---------------------------------------------------------------- pretokenization
+def test_pretokenize_lossless_and_no_cross_word_tokens(tmp_path):
+    import os
+    text = ("def __init__(self, x):\n        return self.value[x]  # it's 2026\n" * 40
+            + "naïve café, über alles. " * 30)
+    tok = Tokenizer.train(text, 400, pretokenize="gpt2")
+    rng = random.Random(0)
+    for s in [text, "it's", "", " " * 9, os.urandom(500), b"\xff\xfe__x__"]:
+        assert tok.decode_bytes(tok.encode(s)) == (s.encode() if isinstance(s, str) else s)
+    from prunedbpe import pretokenize as pretok
+    pieces = set(pretok.split(text.encode(), pretok.compile_pattern("gpt2")))
+    for v in tok.vocab()[256:]:
+        assert any(v in p for p in pieces), v  # never spans a word boundary
+    # trained on weighted unique words: encoding the corpus gives the trainer's length
+    assert len(tok.encode(text)) == tok.meta["train_tokens"]
+    tok.save(tmp_path / "p.json")
+    tok2 = Tokenizer.load(tmp_path / "p.json")
+    assert tok2.encode(text) == tok.encode(text)
+    assert pickle.loads(pickle.dumps(tok)).encode(text) == tok.encode(text)
+    with pytest.raises(ValueError):
+        Tokenizer.train(text, 300, pretokenize="gpt2", gaps=True, recycle=False)
+
+
+def test_chunked_piece_counts_match_unchunked():
+    from collections import Counter
+
+    from prunedbpe import pretokenize as pretok
+    pat = pretok.compile_pattern("gpt2")
+    rng = random.Random(1)
+    parts = ["foo", "  bar", "\n", "\n\n", "   \n", "x\ny", "it's", " __a__", "\t", "1234", "é", " " * 30]
+    for _ in range(20):
+        d = "".join(rng.choice(parts) for _ in range(400)).encode()
+        ref = Counter(pretok.split(d, pat))
+        for cs in (1, 7, 50, 1000):
+            for margin in (1, 2, 5, 4096):
+                assert pretok.count_pieces([d], pat, chunk_bytes=cs, margin=margin) == ref
