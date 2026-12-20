@@ -78,3 +78,51 @@ step	op	kind	rule	occ	frozen	outer	I	A	F	A_val	alt	alt_frozen	value	alt_value
 249	crep	merge	test.	34	0	0	-26	0	-26	0	add:merge:',·	0	44.0	35.0
 250	replace	merge	ut	40	0	0	1	0	1	0	replace:merge:ut	0	42.0	41.0
 252	crep	merge	np.timedelta64	34	0	0	-3	0	-3	0	add:merge:',·	0	67.0	35.0
+256	add	merge	us	34	0	0	1	0	1	0	crep:merge:mark	0	34.0	67.0
+257	crep	merge	mark	34	0	0	-1	1	-2	0	add:merge:tes	0	67.0	34.0
+258	crep	merge	False	34	0	0	-4	1	-5	0	add:merge:tes	0	64.0	34.0
+259	crep	merge	··#·	33	0	0	-9	1	-10	0	add:merge:tes	0	59.0	34.0
+260	crep	merge	pytest.	33	0	0	14	0	14	0	crep:merge:pytest.	0	64.0	50.0
+261	replace	merge	tes	35	0	0	-17	0	-17	0	add:merge:tes	0	51.0	35.0
+262	crep	merge	thod	33	0	0	-31	0	-31	0	add:merge:result·=·	0	35.0	33.0
+269	crep	merge	np.timedelta64(1	32	0	0	9	0	9	0	crep:merge:np.timedelta64(1	0	59.0	50.0
+270	crep	merge	function	32	0	0	1	0	1	0	replace:merge:10	0	52.0	51.0
+271	replace	merge	10	33	0	0	-15	0	-15	0	add:merge:.·	0	51.0	33.0
+274	crep	merge	path	32	0	0	-26	0	-26	0	add:merge:tion	0	38.0	32.0
+279	crep	merge	typ	31	0	0	-11	0	-11	0	add:merge:En	0	53.0	32.0
+284	add	gap	an␣e(	31	0	0	0	6	-6	3	add:gap:(␣,·	0	31.0	31.0
+285	add	gap	(␣,·	31	0	8	1	-2	3	15	add:merge:to_	0	31.0	30.0
+289	crep	merge	self	30	0	0	0	0	0	0	add:merge:self	0	60.0	30.0
+291	crep	merge	leModel	29	0	0	-3	0	-3	0	add:merge:s__	0	57.0	30.0
+292	crep	merge	Ense	29	0	0	-4	0	-4	0	add:merge:s__	0	56.0	30.0
+293	crep	merge	Ensemb	29	0	0	22	0	22	0	crep:merge:Ensemb	0	59.0	37.0
+294	crep	merge	EnsembleModel	29	0	0	0	0	0	0	crep:merge:EnsembleModel	0	59.0	59.0
+295	replace	merge	s__	30	0	0	9	0	9	0	crep:merge:of·	0	59.0	51.0
+296	crep	merge	of·	29	0	0	5	0	5	0	crep:merge:True	0	50.0	45.0
+297	crep	merge	True	29	0	0	9	0	9	0	replace:merge:True	0	45.0	36.0
+298	replace	merge	ulti	29	0	0	-22	0	-22	0	add:merge:ulti	0	36.0	29.0
+299	add	merge	↵········#·	29	0	0	0	0	0	0	add:merge:wri	0	29.0	29.0
+301	crep	merge	data	29	0	0	-20	0	-20	0	add:merge:s=	0	38.0	29.0
+305	crep	merge	)·==·np.timedelta64(1	28	0	0	-21	0	-21	0	add:gap:M␣C	0	37.0	29.0
+307	add	gap	M␣C	29	0	0	28	4	24	-6	crep:merge:ick.	0	29.0	29.0
+308	crep	merge	ick.	28	0	0	-27	0	-27	0	add:merge:with·	0	29.0	28.0
+309	crep	merge	click.	28	0	0	0	0	0	0	add:merge:with·	0	56.0	28.0
+313	crep	merge	method	28	0	0	-10	0	-10	0	add:merge:)↵↵↵	0	46.0	28.0
+318	crep	merge	pick	27	0	0	-2	0	-2	0	add:merge:fo	0	54.0	28.0
+319	crep	merge	essag	27	0	0	-12	0	-12	0	add:merge:fo	0	44.0	28.0
+320	crep	merge	↵↵↵	27	0	0	-20	0	-20	0	add:merge:fo	0	36.0	28.0
+329	add	merge	ne	27	0	0	0	0	0	0	add:merge:l·	0	27.0	27.0
+333	crep	merge	pickle	26	0	0	-3	0	-3	0	add:merge:0.	0	51.0	27.0
+334	add	gap	_␣_	28	0	0	1	3	-2	19	add:merge:0.	0	28.0	27.0
+338	crep	merge	valu	26	0	0	-15	0	-15	0	add:merge:valu	0	37.0	26.0
+342	crep	merge	cess	26	0	0	-5	0	-5	0	add:merge:lin	0	47.0	26.0
+344	crep	merge	assert·pd.Timedelta("	25	0	0	-11	0	-11	0	add:merge:76	0	41.0	26.0
+345	crep	merge	,·["	25	0	0	-17	0	-17	0	add:merge:76	0	35.0	26.0
+351	crep	merge	pandas	25	0	0	-2	0	-2	0	add:merge:vo	0	48.0	25.0
+# action: n | Q̂ gap = estimated advantage over the next choice | A = true advantage (tokens of the final training encoding, > 0: the action was right) | share right | A_val (held-out)  [2910s]
+# add     ext    n   1  I   +36.0  frozen    0.0  Q̂gap    -4.0  F   +36.0  A    +0.0  A>0 0.00  A<0 0.00  A_val   +16.0
+# add     gap    n   6  I   +20.8  frozen   11.3  Q̂gap    +4.8  F    +1.3  A   +19.5  A>0 0.67  A<0 0.33  A_val   +51.0
+# add     merge  n  11  I    +6.6  frozen    0.0  Q̂gap    -2.3  F    +6.6  A    +0.0  A>0 0.00  A<0 0.00  A_val    +0.0
+# crep    gap    n   2  I   +27.0  frozen    0.0  Q̂gap   +27.0  F   +27.0  A    +0.0  A>0 0.00  A<0 0.00  A_val    +0.0
+# crep    merge  n  84  I   -25.0  frozen    0.0  Q̂gap   +51.8  F   -25.0  A    +0.0  A>0 0.04  A<0 0.00  A_val    +0.0
+# replace merge  n  13  I   -26.8  frozen    0.0  Q̂gap   +21.5  F   -26.8  A    +0.0  A>0 0.00  A<0 0.00  A_val    +0.0

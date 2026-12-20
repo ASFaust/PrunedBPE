@@ -396,6 +396,38 @@ relative to merge+rec (**higher = better**), per sample and mean. Raw:
 - The test bed is too small to decide whether the complete set matters; a 256 KB / vocab 1024
   round is the next check.
 
+### Result: against the standard setup (`bench/standard.py`)
+
+Standard = byte-level BPE with GPT-2 pretokenization (merges stay inside words), trained with
+HuggingFace `tokenizers` on the same 32 MB sample, each side with its own encoder. Held-out
+bytes/token (**higher = better**), 2 samples, relative to the standard. Raw: `bench/results/standard/`.
+
+| | prose 4096 | 16384 | 32768 | pycode 4096 | 16384 | 32768 |
+|---|---|---|---|---|---|---|
+| standard (word-bounded BPE) | 3.562 | 4.444 | 4.742 | 2.990 | 3.384 | 3.520 |
+| ours: plain BPE, no word boundaries | +7.3% | +17.8% | +25.4% | +25.4% | +48.1% | +60.1% |
+| + recycling | +8.5% | +18.0% | +25.5% | +28.1% | +50.6% | +62.2% |
+| + shortest parse + refinement | +11.9% | +22.4% | +30.2% | **+33.0%** | **+56.7%** | **+68.9%** |
+| + space rule (the default) | **+15.3%** | **+25.8%** | **+33.2%** | +30.8% | +55.2% | +67.6% |
+
+Most of the distance to the standard is the missing word boundary (tokens span words); our
+own additions are worth 6–8 points on prose and 5–9 on code on top of it. This is the
+comparison the later language-model test has to judge: fewer tokens are only worth it if the
+model predicts them about as well. (`tokenizers` 1.0 has no trainers any more: pinned `< 1`.)
+
+### Result: two refinement ideas that did not work (8 MB, vocab 16384, one sample)
+
+- **Exact gain for the added token** (`exact_add`: dry-run re-parse for the top 4–64 pairs, take
+  the best): identical results to taking the most frequent pair (prose +0.84% either way,
+  pycode +0.45% vs +0.42% over the unrefined vocabulary). The pair count already is the gain;
+  strings that also occur under another segmentation are too rare to matter. The earlier guess
+  that the trial phase's extra gain sits on the add side was wrong.
+- **Overshoot, then prune** (`overshoot`: train 1.25–3x the tokens, remove the cheapest under
+  the shortest parse, refine): on the *training* text it ends slightly worse than training to
+  the target size directly (prose 5.699 → 5.676 at 2x), so the larger vocabulary does not supply
+  better candidates. Held-out: prose unchanged (+0.0–0.1%), pycode +0.5–0.7%: a
+  generalization effect, followed up below.
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie

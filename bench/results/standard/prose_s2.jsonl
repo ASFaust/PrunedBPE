@@ -1,0 +1,15 @@
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 4096, "method": "standard: BPE, GPT-2 word boundaries (HF)", "val": 3.5676, "secs": 2.9}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 4096, "method": "ours: plain BPE, no word boundaries, no space rule", "val": 3.8245, "secs": 18.3}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 4096, "method": "ours: recycle", "val": 3.87, "secs": 18.3}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 4096, "method": "ours: recycle + refine", "val": 3.9892, "secs": 22.1}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 4096, "method": "ours: default + refine (space rule)", "val": 4.1089, "secs": 22.5}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 16384, "method": "standard: BPE, GPT-2 word boundaries (HF)", "val": 4.4489, "secs": 2.9}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 16384, "method": "ours: plain BPE, no word boundaries, no space rule", "val": 5.2371, "secs": 21.0}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 16384, "method": "ours: recycle", "val": 5.2504, "secs": 23.5}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 16384, "method": "ours: recycle + refine", "val": 5.4463, "secs": 29.9}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 16384, "method": "ours: default + refine (space rule)", "val": 5.5986, "secs": 32.5}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "standard: BPE, GPT-2 word boundaries (HF)", "val": 4.7478, "secs": 3.1}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "ours: plain BPE, no word boundaries, no space rule", "val": 5.9537, "secs": 24.5}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "ours: recycle", "val": 5.9641, "secs": 28.2}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "ours: recycle + refine", "val": 6.1917, "secs": 36.8}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "ours: default + refine (space rule)", "val": 6.3319, "secs": 39.4}

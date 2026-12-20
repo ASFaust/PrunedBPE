@@ -1,0 +1,1 @@
+run_limited: no systemd user scope; ulimit -v 48G, pinned to cores 222-225

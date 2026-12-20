@@ -1,1 +1,13 @@
 {"corpus": "prose", "mb": 32, "seed": 1, "vocab": 4096, "method": "all", "val": 4.1019, "train": 4.0515, "secs": 21.5}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 4096, "method": "A x1.5, prune on B", "val": 4.0633, "secs": 19.0}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 4096, "method": "A x1.5, prune on B, refine on all", "val": 4.0807, "train": 4.0372, "secs": 22.2, "replaces": 45}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 4096, "method": "A x2.5, prune on B", "val": 4.0502, "secs": 38.1}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 4096, "method": "A x2.5, prune on B, refine on all", "val": 4.0724, "train": 4.0259, "secs": 42.7, "replaces": 68}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 16384, "method": "all", "val": 5.581, "train": 5.5724, "secs": 33.1}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 16384, "method": "A x1.5, prune on B", "val": 5.5545, "secs": 29.3}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 16384, "method": "A x1.5, prune on B, refine on all", "val": 5.571, "train": 5.5323, "secs": 37.2, "replaces": 284}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 16384, "method": "A x2.5, prune on B", "val": 5.542, "secs": 57.3}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 16384, "method": "A x2.5, prune on B, refine on all", "val": 5.5608, "train": 5.5241, "secs": 65.8, "replaces": 278}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 32768, "method": "all", "val": 6.3017, "train": 6.3858, "secs": 42.1}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 32768, "method": "A x1.5, prune on B", "val": 6.277, "secs": 37.0}
+{"corpus": "prose", "mb": 32, "seed": 1, "vocab": 32768, "method": "A x1.5, prune on B, refine on all", "val": 6.3052, "train": 6.3273, "secs": 52.0, "replaces": 1044}

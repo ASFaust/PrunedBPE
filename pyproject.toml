@@ -13,7 +13,7 @@ dependencies = []
 
 [project.optional-dependencies]
 test = ["pytest", "pybind11>=2.12", "setuptools>=64"]  # pybind11: for setup.py build_ext
-bench = ["tokenizers", "pyarrow", "huggingface_hub"]
+bench = ["tokenizers<1", "pyarrow", "huggingface_hub"]  # 1.0 dropped the trainers
 
 [tool.setuptools]
 package-dir = { "" = "python" }

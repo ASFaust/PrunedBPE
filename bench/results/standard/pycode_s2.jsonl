@@ -1,0 +1,15 @@
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 4096, "method": "standard: BPE, GPT-2 word boundaries (HF)", "val": 2.9916, "valnew": 3.3295, "secs": 2.9}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 4096, "method": "ours: plain BPE, no word boundaries, no space rule", "val": 3.7425, "valnew": 3.9685, "secs": 14.3}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 4096, "method": "ours: recycle", "val": 3.8188, "valnew": 4.0284, "secs": 14.4}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 4096, "method": "ours: recycle + refine", "val": 3.9696, "valnew": 4.1838, "secs": 17.5}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 4096, "method": "ours: default + refine (space rule)", "val": 3.9079, "valnew": 4.1009, "secs": 20.9}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 16384, "method": "standard: BPE, GPT-2 word boundaries (HF)", "val": 3.3835, "valnew": 3.8649, "secs": 3.1}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 16384, "method": "ours: plain BPE, no word boundaries, no space rule", "val": 4.9793, "valnew": 5.2008, "secs": 16.5}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 16384, "method": "ours: recycle", "val": 5.0785, "valnew": 5.2359, "secs": 17.6}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 16384, "method": "ours: recycle + refine", "val": 5.2901, "valnew": 5.4406, "secs": 22.3}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 16384, "method": "ours: default + refine (space rule)", "val": 5.2363, "valnew": 5.3793, "secs": 29.6}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 32768, "method": "standard: BPE, GPT-2 word boundaries (HF)", "val": 3.5194, "valnew": 3.9933, "secs": 3.3}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 32768, "method": "ours: plain BPE, no word boundaries, no space rule", "val": 5.6209, "valnew": 5.7599, "secs": 19.8}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 32768, "method": "ours: recycle", "val": 5.6973, "valnew": 5.7866, "secs": 21.0}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 32768, "method": "ours: recycle + refine", "val": 5.939, "valnew": 6.0265, "secs": 28.3}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 32768, "method": "ours: default + refine (space rule)", "val": 5.9036, "valnew": 5.9641, "secs": 38.6}
