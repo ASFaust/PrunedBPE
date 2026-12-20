@@ -26,7 +26,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(__file__))
-from rules import Grammar  # noqa: E402
+from rules import load, make_grammar  # noqa: E402
 
 VAL = None
 
@@ -66,29 +66,20 @@ def main():
     ap.add_argument("--freeze", type=float, default=1.0)
     ap.add_argument("--words", action="store_true")
     ap.add_argument("--sample", type=int, default=0)
+    ap.add_argument("--chunks", type=int, default=1)
     ap.add_argument("--controls", type=int, default=12, help="merge adds to fork as controls")
     ap.add_argument("--workers", type=int, default=4, help="parallel rollouts (cap the cores from outside too)")
     args = ap.parse_args()
-    root = os.path.join(os.path.dirname(__file__), "..", "..", "data")
     rng = random.Random(args.sample)
-
-    def read(name, kb):
-        path = os.path.join(root, f"{args.corpus}_{name}.txt")
-        with open(path, "rb") as f:
-            if args.sample:
-                f.seek(rng.randrange(max(1, os.path.getsize(path) - kb * 1024)))
-            return f.read(kb * 1024)
-
-    train, VAL = read("train", args.kb), read("val", args.val_kb)
-    f = set(args.config.split("+"))
-    g = Grammar(gaps="gap" in f, counters="count" in f, recycle="rec" in f, words=args.words,
-                freeze_weight=0.0 if "nofreeze" in f else args.freeze,
-                outer_weight=float("outer" in f), rcut="rcut" in f)
+    train = load(args.corpus, "train", args.kb, rng, args.sample, args.chunks)
+    VAL = load(args.corpus, "val", args.val_kb, rng, args.sample, args.chunks)
+    nt, nv = sum(map(len, train)), sum(map(len, VAL))
+    g = make_grammar(set(args.config.split("+")), args.words, args.freeze)
     g.vocab = args.vocab
     g.stats = {"add": 0, "replace": 0}
-    docs = [g.parse_text(train)]
+    docs = [g.parse_text(d) for d in train]
     print(f"# {args.corpus} {args.kb} KB vocab {args.vocab} {args.config} freeze {args.freeze}"
-          f"{' words' if args.words else ''} sample {args.sample}", flush=True)
+          f"{' words' if args.words else ''} sample {args.sample} chunks {args.chunks}", flush=True)
     t0 = time.perf_counter()
     control_every = max(1, (args.vocab - 256) // max(1, args.controls))
     merges_seen = 0
@@ -111,7 +102,7 @@ def main():
                                     occ=choice[3][0], frozen=choice[3][2], outer=choice[3][3], imm=before - g.length(docs),
                                     live=g.live, job=job))
         L, Lv = g.length(docs), len(g.encode(VAL))
-        print(f"# main: train {len(train) / L:.3f} val {len(VAL) / Lv:.3f} bytes/token (higher = better), "
+        print(f"# main: train {nt / L:.3f} val {nv / Lv:.3f} bytes/token (higher = better), "
               f"L {L}, {g.stats}, {len(pending)} forks  [{time.perf_counter() - t0:.0f}s]", flush=True)
         print("step\top\tkind\trule\tocc\tfrozen\touter\tI\tA\tF\tA_val\talt\talt_frozen")
         for p in pending:

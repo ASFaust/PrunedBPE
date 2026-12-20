@@ -39,7 +39,8 @@ NB = 256
 
 class Grammar:
     def __init__(self, K=8, gaps=True, counters=True, recycle=True, words=False,
-                 min_count=2, min_gain=1, freeze_weight=0.0, replace_tries=2, outer_weight=0.0, rcut=False):
+                 min_count=2, min_gain=1, freeze_weight=0.0, replace_tries=2, outer_weight=0.0, rcut=False,
+                 min_docs=1):
         self.K, self.gaps, self.counters, self.recycle, self.words = K, gaps, counters, recycle, words
         self.min_count, self.min_gain, self.freeze_weight, self.tries = min_count, min_gain, freeze_weight, replace_tries
         self.body = {}            # rule -> tuple of constants / PARAM
@@ -52,6 +53,8 @@ class Grammar:
         # Freeze-cost variants (see scan / _cut): count the unit's outer pairs too; in the
         # mergeable threshold, account for merges that arrive through replaces.
         self.outer_weight, self.rcut, self.min_rem = outer_weight, rcut, None
+        # Generalization: a candidate must occur in at least min_docs documents (chunks).
+        self.min_docs = min_docs
         self.banned = set()       # candidate keys the policy may not add (counterfactual rollouts)
 
     # ------------------------------------------------------------------ units
@@ -114,6 +117,8 @@ class Grammar:
         last = {}
         gapmid = defaultdict(list)  # gap key -> (middle, left neighbour, right neighbour) per counted occurrence
         runs = defaultdict(list)    # n -> [(x, applications, left neighbour, right neighbour or None)]
+        md = self.min_docs > 1
+        dfs = defaultdict(set)      # key -> documents it occurs in (only tracked if min_docs > 1)
         for di, d in enumerate(docs):
             us, bounds = d["units"], d["bounds"]
             o = 0
@@ -129,6 +134,8 @@ class Grammar:
                     if last.get(k, (-1, -1)) != (di, i):  # a a a: non-overlapping
                         pc[k] += 1
                         last[k] = (di, i + 1)
+                        if md:
+                            dfs[k].add(di)
                 if self.gaps and i + 2 < n:
                     a, b = us[i], us[i + 2]
                     if isinstance(a, int) and isinstance(b, int):
@@ -137,6 +144,8 @@ class Grammar:
                         if ld != di or i > li:
                             gapmid[k].append((us[i + 1], us[i - 1] if i else None, us[i + 3] if i + 3 < n else None))
                             last[k] = (di, i + 2)
+                            if md:
+                                dfs[k].add(di)
             if self.counters:
                 i = 0
                 while i < n:
@@ -148,23 +157,25 @@ class Grammar:
                         # leftover units of the run stay at its right end
                         runs[m].append((us[i], L // m, us[i - 1] if i else None,
                                         us[j] if j < n and L % m == 0 else None))
+                        if md:
+                            dfs[("count", m)].add(di)
                     i = j
         table = {}
         for k, cnt in pc.items():
-            table[k] = [cnt, cnt, 0, 0]
+            table[k] = [cnt, cnt, 0, 0, len(dfs[k])]
         cut = self._cut(pc)
         mergeable = lambda a, b: isinstance(a, int) and isinstance(b, int) and pc.get(("merge", a, b), 0) >= cut
         for k, mids in gapmid.items():
             frozen = sum(mergeable(k[1], x) + mergeable(x, k[2]) for x, _, _ in mids) if self.freeze_weight else 0
             outer = sum(mergeable(p, k[1]) + mergeable(k[2], q) for _, p, q in mids) if self.freeze_weight else 0
-            table[k] = [len(mids), len(mids), frozen, outer]
+            table[k] = [len(mids), len(mids), frozen, outer, len(dfs[k])]
         for m, rs in runs.items():
             occ = sum(r[1] for r in rs)
             gain = sum(a * ((m - 1) * self.c(x) - 1) for x, a, _, _ in rs)
             frozen = sum(a * (m - 1) for x, a, _, _ in rs if mergeable(x, x)) if self.freeze_weight else 0
             outer = sum(mergeable(p, x) + mergeable(x, q) for x, _, p, q in rs) if self.freeze_weight else 0
             if gain > 0:
-                table[("count", m)] = [occ, gain, frozen, outer]
+                table[("count", m)] = [occ, gain, frozen, outer, len(dfs[("count", m)])]
         return table
 
     def _cut(self, pc):
@@ -182,7 +193,9 @@ class Grammar:
         return max(self.min_count, cut)
 
     def score(self, row):
-        occ, gain, frozen, outer = row
+        occ, gain, frozen, outer, df = row
+        if self.min_docs > 1 and df < self.min_docs:
+            return float("-inf")
         cost = self.freeze_weight * (frozen + self.outer_weight * outer)
         return gain - cost if occ >= self.min_count else float("-inf")
 
@@ -405,10 +418,11 @@ class Grammar:
         self.body, self.kind = dict(s[0]), dict(s[1])
 
     # ------------------------------------------------------------------ encoding
-    def encode(self, data: bytes):
-        """Replay the op log on new text; returns the token stream (prefix order)."""
+    def encode(self, data):
+        """Replay the op log on new text (bytes, or a list of documents, encoded independently
+        and concatenated); returns the token stream (prefix order)."""
         g = Grammar(self.K, words=self.words)
-        docs = [g.parse_text(data)]
+        docs = [g.parse_text(d) for d in ([data] if isinstance(data, bytes) else data)]
         for op in self.ops:
             if op[0] == "add":
                 z, kind, body = op[1], op[2], op[3]
@@ -421,7 +435,7 @@ class Grammar:
                 docs = g.apply_remove(docs, op[1])
                 g.remove_rule(op[1])
         out = []
-        for u in docs[0]["units"]:
+        for u in (u for d in docs for u in d["units"]):
             while isinstance(u, tuple):
                 out.append(u[0])
                 u = u[1]
@@ -457,6 +471,27 @@ class Grammar:
         return "".join("␣" if t == PARAM else tb(t) for t in self.body[r])
 
 
+def load(corpus, name, kb, rng, sample, chunks=1):
+    """A sample of data/{corpus}_{name}.txt as a list of documents.
+
+    chunks = 1: one contiguous slice of kb KB (sample 0: the start of the file, else a random
+    offset). chunks > 1: that many slices of kb/chunks KB at random offsets across the file, so
+    the sample covers many files instead of a handful.
+    """
+    path = os.path.join(os.path.dirname(__file__), "..", "..", "data", f"{corpus}_{name}.txt")
+    size, n = os.path.getsize(path), kb * 1024 // chunks
+    out = []
+    with open(path, "rb") as f:
+        if chunks == 1:
+            if sample:
+                f.seek(rng.randrange(max(1, size - n)))
+            return [f.read(n)]
+        for o in sorted(rng.sample(range(0, max(1, size - n), n), chunks)):  # disjoint slices
+            f.seek(o)
+            out.append(f.read(n))
+    return out
+
+
 def main():
     sys.setrecursionlimit(100000)
     ap = argparse.ArgumentParser()
@@ -468,45 +503,47 @@ def main():
                     default=["merge", "merge+rec", "merge+rec+gap", "merge+rec+count", "merge+rec+gap+count"],
                     help="'+'-joined: merge, rec, gap, count; nofreeze = ablation without the freeze cost; "
                          "outer = freeze cost counts the unit's outer pairs; rcut = mergeable threshold "
-                         "accounts for replaces")
+                         "accounts for replaces; dfM = a candidate must occur in >= M chunks")
     ap.add_argument("--freeze", type=float, default=1.0, help="freeze cost weight (1 = one token per lost merge)")
     ap.add_argument("--words", action="store_true", help="merges never cross GPT-2 word boundaries")
     ap.add_argument("--sample", type=int, default=0,
                     help="which sample: 0 = the start of the files, s > 0 = at random offsets (seed s)")
+    ap.add_argument("--chunks", type=int, default=1,
+                    help="draw the sample as this many slices across the corpus (each its own document)")
     ap.add_argument("--show", type=int, default=24)
     args = ap.parse_args()
-    root = os.path.join(os.path.dirname(__file__), "..", "..", "data")
     rng = random.Random(args.sample)
-
-    def read(name, kb):
-        path = os.path.join(root, f"{args.corpus}_{name}.txt")
-        with open(path, "rb") as f:
-            if args.sample:
-                f.seek(rng.randrange(max(1, os.path.getsize(path) - kb * 1024)))
-            return f.read(kb * 1024)
-
-    train, val = read("train", args.kb), read("val", args.val_kb)
+    train = load(args.corpus, "train", args.kb, rng, args.sample, args.chunks)
+    val = load(args.corpus, "val", args.val_kb, rng, args.sample, args.chunks)
+    nt, nv = sum(map(len, train)), sum(map(len, val))
     print(f"{args.corpus}: train {args.kb} KB, val {args.val_kb} KB, vocab {args.vocab}"
           f"{', word boundaries' if args.words else ''}, sample {args.sample}"
+          f"{f', {args.chunks} chunks' if args.chunks > 1 else ''}"
           f"  (val bytes/token, higher = better)")
     for cfg in args.configs:
         f = set(cfg.split("+"))
         t0 = time.perf_counter()
-        g = Grammar(gaps="gap" in f, counters="count" in f, recycle="rec" in f, words=args.words,
-                    freeze_weight=0.0 if "nofreeze" in f else args.freeze,
-                    outer_weight=float("outer" in f), rcut="rcut" in f)
-        docs = g.train([g.parse_text(train)], args.vocab)
+        g = make_grammar(f, args.words, args.freeze)
+        docs = g.train([g.parse_text(d) for d in train], args.vocab)
         toks = g.encode(val)
-        assert g.decode(toks) == val, "roundtrip"
+        assert g.decode(toks) == b"".join(val), "roundtrip"
         assert g.length(docs) == len(g.encode(train)), "replay differs from the training parse"
         kinds = defaultdict(int)
         for r in g.body:
             kinds[g.kind[r]] += 1
-        print(f"{cfg:30s} val {len(val) / len(toks):.3f}  train {len(train) / g.length(docs):.3f}  "
+        print(f"{cfg:30s} val {nv / len(toks):.3f}  train {nt / g.length(docs):.3f}  "
               f"live {dict(kinds)}  adds {g.stats['add']} replaces {g.stats['replace']}  "
               f"[{time.perf_counter() - t0:.0f}s]")
         if args.show and cfg == args.configs[-1]:
             print("   ", "  ".join(g.show_rule(r) for r in sorted(g.body) if g.kind[r] != "merge")[:600])
+
+
+def make_grammar(f, words, freeze):
+    """Grammar from the set of '+'-joined config flags."""
+    df = [int(x[2:]) for x in f if x.startswith("df") and x[2:].isdigit()]
+    return Grammar(gaps="gap" in f, counters="count" in f, recycle="rec" in f, words=words,
+                   freeze_weight=0.0 if "nofreeze" in f else freeze,
+                   outer_weight=float("outer" in f), rcut="rcut" in f, min_docs=df[0] if df else 1)
 
 
 if __name__ == "__main__":
