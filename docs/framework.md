@@ -178,9 +178,10 @@ filter without one (4) is a heuristic like a future-cost term and should be stat
 ## 5. Lessons so far (held-out bytes/token, higher = better)
 
 - Merges + recycling (remove/replace) beat plain BPE everywhere: [plan.md](plan.md).
-- Gaps without the freeze cost hurt badly (code −42%); with a crude delay (`gap_after`) or with
-  the freeze cost they help code by ~1.5–2% on top of recycling. The freeze cost replaces the
-  delay without beating it.
+- Gaps scored with their immediate gain only hurt badly (code −42%). A hand-set cost term,
+  `gap_after` (gap actions cost infinity until 90% of the vocab is used), or the estimated
+  freeze cost both turn them into +1.5–2% on code on top of recycling. The freeze cost is the
+  default now; `gap_after` remains for comparison.
 - Prototype on top of word-bounded BPE (`experiments/structure/`): structure rules over whole
   words recover much of what word boundaries cost on code (3.45 → 4.14 at vocab 4096) and gain
   on prose (3.62 → 3.87). Counters as a separate pass outside the learning added almost nothing;

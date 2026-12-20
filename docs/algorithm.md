@@ -117,13 +117,21 @@ kinds of candidate compete on counts.
   is top-level, and expands it. This rule is deterministic, and on training text it never fires,
   so replay stays exact.
 
-**Myopia, and `gap_after`.** A gap merge and a pair merge both save one token now, but the gap
+**Myopia, and `gap_after` (legacy).** In MDP terms ([framework.md](framework.md)), scoring a
+gap by its immediate gain alone is a wrong Q̂. `gap_after` was the first fix: it sets the cost
+of every gap action to infinity until a fraction of the vocab is used, a hand-set cost term with
+no estimate behind it. The freeze cost below replaces it and is the default in the Python API
+(`gap_after=0`, `gap_freeze_weight=1`); `gap_after` stays for comparison.
+
+A gap merge and a pair merge both save one token now, but the gap
 also freezes its middle unit and so blocks future merges. Greedy counting cannot see that.
 Gaps allowed from the start pick byte-level patterns (` ␣ ` inside indentation, `obje␣t`) and
 make held-out compression of code 42% *worse*. Letting gaps compete only once the vocab is 90%
-full (the default) turns this into a gain, because units are then mostly words and identifiers.
+full turned this into a gain, because units are then mostly words and identifiers; the freeze
+cost gets the same result without the threshold.
 
-**Freeze cost / unlock gain (`gap_freeze_weight`).** The principled alternative to `gap_after`.
+**Freeze cost / unlock gain (`gap_freeze_weight`).** The estimated future-cost term of gap
+actions (and of deleting templates), replacing `gap_after`.
 Call a pair *mergeable* if its count is at least the cut: the estimated count of the last merge
 that will still be made (the R-th largest pair count, R = free vocab slots; recomputed every 1024
 ops). Then:

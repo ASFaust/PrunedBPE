@@ -28,7 +28,8 @@ def main():
                     help="fractions of the vocab after which gaps may compete")
     ap.add_argument("--gap-scale", type=float, nargs="+", default=[1.0])
     ap.add_argument("--recycle", type=int, nargs="+", default=[0, 1], help="gap runs without/with recycling")
-    ap.add_argument("--freeze", type=float, nargs="+", default=[0.0], help="gap_freeze_weight values")
+    ap.add_argument("--freeze", type=float, nargs="+", default=[1.0],
+                    help="gap_freeze_weight values (1 = full estimated cost; 0 = ablation)")
     args = ap.parse_args()
 
     train = (DATA / f"{args.corpus}_train.txt").read_bytes()

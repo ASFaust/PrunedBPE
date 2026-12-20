@@ -42,9 +42,9 @@ class Tokenizer:
         recycle: bool = True,
         pretokenize: Optional[str] = None,
         gaps: bool = False,
-        gap_after: float = 0.9,
+        gap_after: float = 0.0,
         gap_scale: float = 1.0,
-        gap_freeze_weight: float = 0.0,
+        gap_freeze_weight: float = 1.0,
         min_count: int = 2,
         min_recycle_gain: int = 1,
         max_ops: Optional[int] = None,
@@ -62,15 +62,18 @@ class Tokenizer:
         recycle:          allow deleting tokens to reuse their slot (PrunedBPE); False = plain BPE.
         pretokenize:      "gpt2" (or a regex): split text into words first; tokens never cross
                           word boundaries. Trains on unique words weighted by count: much faster.
-        gaps:             also learn 1-gap template tokens like "(_)" (experimental).
-                          Encodings are then trees in prefix order: a template id is followed by
-                          the tokens of the unit in its hole.
-        gap_after:        gap merges compete only once the vocab is this full (fraction). A gap freezes
-                          the unit in its hole, so gaps over single bytes early on hurt badly.
-        gap_scale:        gap counts are multiplied by this when competing with pair merges.
-        gap_freeze_weight: charge gap merges for the pairs their frozen hole content can no longer
-                          merge, and credit template deletions for the pairs they release
-                          (see docs/algorithm.md). 0 = off.
+        gaps:             also allow gap actions: 1-gap template tokens like "(_)" (experimental).
+                          Encodings are then in Polish (prefix) notation: a template id is
+                          followed by the tokens of the unit in its hole.
+        gap_freeze_weight: weight of the freeze cost / unlock gain in the estimated cost of gap
+                          actions (docs/framework.md): a gap is charged for the merges its frozen
+                          hole content can no longer make, deleting a template is credited for
+                          the merges it releases. 1 = one token per merge (default). 0 = off:
+                          gaps are then scored with only their immediate gain, which is wrong
+                          and makes compression much worse; for comparison only.
+        gap_after:        legacy hand-set cost term, for comparison: gap actions cost infinity
+                          until this fraction of the vocab is used. Superseded by the freeze cost.
+        gap_scale:        legacy hand-set factor on the immediate gain of gap actions.
         min_count:        every learned token covers at least this many occurrences when created.
         min_recycle_gain: minimum length reduction for a recycle; larger values stop training sooner.
         max_ops:          cap on the number of merge/delete ops.
