@@ -1,0 +1,3 @@
+{"corpus": "pycode", "mb": 64.0, "vocab": 65536, "threads": 8, "secs": 99.1, "ops": 115592, "refine_replaces": 1232, "meta_times": {}, "peak_rss_gb": 4.5, "val_bpt": 6.6113}
+{"corpus": "pycode", "mb": 128.0, "vocab": 65536, "threads": 8, "secs": 190.4, "ops": 106954, "refine_replaces": 1527, "meta_times": {}, "peak_rss_gb": 8.2, "val_bpt": 6.6935}
+{"corpus": "pycode", "mb": 317.0, "vocab": 65536, "threads": 8, "secs": 448.7, "ops": 101128, "refine_replaces": 1370, "meta_times": {}, "peak_rss_gb": 18.4, "val_bpt": 6.706}

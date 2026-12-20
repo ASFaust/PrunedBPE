@@ -347,6 +347,22 @@ script (it is a side pass, outside the per-step Q̂). The default is the variant
 least on code, `space_prefix="word"` (prose +2.3–3.0%, code −0.8–1.6% at 32 MB). The bench
 scripts keep the rule off unless asked (`--space-prefix`), so recorded results reproduce.
 
+### Result: scale check (`bench/scale.py`, vocab 65536, recycle + refine + space rule "word", 8 threads)
+
+| corpus | MB | time | peak memory | held-out bytes/token (higher = better) |
+|---|---|---|---|---|
+| prose | 64 | 96 s | 5.0 GB | 7.100 |
+| prose | 200 | 282 s | 13.6 GB | 7.162 |
+| pycode | 64 | 99 s | 4.5 GB | 6.611 |
+| pycode | 128 | 190 s | 8.2 GB | 6.694 |
+| pycode | 317 | 449 s | 18.4 GB | 6.706 |
+
+Time and memory grow linearly: about 1.4 s and 60 MB of memory per MB of corpus, so 1 GB
+would take about 25 minutes and 60 GB. Memory is the limit, not time (about 60 bytes per corpus
+byte: the linked-list parse plus position lists). Refinement stays a small share (1.2–2.2k
+replaces; the 2 GiB buffer limit was not reached). Held-out gains flatten beyond ~128 MB at this
+vocab size. Raw: `bench/results/scale/`.
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie
