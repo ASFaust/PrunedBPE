@@ -203,6 +203,71 @@ contains. Today's known blind spot is replaces whose benefit comes from created 
 other than extensions. A filter is sound only if it is backed by a bound on Q̂ (filters 1–3); a
 filter without one (4) is a heuristic like a future-cost term and should be stated as such.
 
+### The complete action list for rules with one argument (agreed 2026-12-20)
+
+Earlier gap versions scored and offered only part of the actions; a rule type must integrate
+with *everything* that exists. Two symbols in the Polish string stand in one of two relations,
+and the counts for them are kept **separately**:
+
+- **neighbours**: two consecutive complete units (counted by their heads), or two units with
+  exactly one unit between them (skip pair);
+- **head and argument**: a template and the head of the unit in its hole.
+
+Adjacency in the written string is not enough: in `G A H x` the symbols `A` and `H` are adjacent,
+but `A` is inside G's hole and `H` starts the next unit. The neighbour pair there is
+(`[G A]`, `[H x]`), which would need two holes and is excluded (arity ≤ 1).
+
+**Adds** (each saves exactly one token per occurrence):
+
+| # | in Polish notation | relation | new rule | engine | reference |
+|---|---|---|---|---|---|
+| 1 | `A B` | neighbours, both plain | plain token | yes | yes |
+| 2 | `A x B` | neighbours across one unit, both plain | template `A _ B` | yes | yes |
+| 3 | `A G x` | plain A left of the unit `[G x]` | template (A glued on, same hole) | yes | `ext` |
+| 4 | `G x B` | plain B right of the unit `[G x]` | template | yes | `ext` |
+| 5 | `G A`, A plain | head and argument | **plain token** (the hole is closed) | **no** | **no** |
+| 6 | `G H x`, H a template | head and argument | template (G around H, H's hole) | **no** | **no** |
+
+**Replaces.** Every row exists in three forms: add the new rule into a free slot, or add it and
+remove one of its two constituents (first or second), inlining that constituent's other
+occurrences. That is 18 actions per candidate site; together with "replace an unrelated token"
+(the cheapest removals) this is the full list. What a removal costs depends on what is removed
+and where it occurs:
+
+| removed token k | each remaining occurrence | cost per occurrence |
+|---|---|---|
+| plain, as a unit of its own | inlined to its parts | parts − 1 |
+| plain, **as an argument** `[G k]` | the hole takes one unit, so G is inlined there too: `A k₁ k₂ B` | (parts − 1) + 1 |
+| template G | inlined around its argument: `A x B`; x is a free unit again | + 1 |
+
+Occurrences swallowed by the rule added in the same step are not inlined. The second line is
+what the engine lacks today: it gives a token that sits in any hole an infinite removal cost,
+so arguments are exempt from recycling.
+
+**Future-cost terms per row** (Ĥ, on top of the exact immediate cost):
+
+| row | freeze | unlock |
+|---|---|---|
+| 1 | none | none |
+| 2 | the pairs (A, x) and (x, B) of every occurrence | |
+| 3, 4 | none new for x (already frozen); A or B can no longer pair outward on its own | |
+| 5 | none | **gives back** what freezing A cost: `[G A]` is a plain unit and pairs freely |
+| 6 | none new | none |
+| removing a template | | its arguments pair again with both sides (existing unlock gain) |
+| removing an argument token | | none; costs the template at those occurrences (table above) |
+
+Row 5 is the counterpart of the freeze cost: a frequent argument is not lost to merging, it is
+recovered by one fill. The freeze estimate of row 2 should therefore count only frozen pairs
+that a later fill would *not* recover; how to estimate that is open and to be measured with
+rollouts (they showed a true future cost 20x the old estimate without rows 3–6).
+
+**Constraints that apply to every row:** minimum count; the space rule on the bytes of the
+resulting rule (for a template: on each side of the hole separately); arity ≤ 1.
+
+**Order of work:** reference implementation first (exact counts, small data, rollouts), then
+the engine, and with it a shortest-derivation encoder, since the shortest parse, refinement
+and gaps must work together.
+
 ## 5. Lessons so far (held-out bytes/token, higher = better)
 
 - Merges + recycling (remove/replace) beat plain BPE everywhere: [plan.md](plan.md).
