@@ -125,12 +125,43 @@ Rollouts for the gaps the policy takes (totals over 3 samples, tokens; advantage
 - Code at 64 KB overfits regardless: training is 16–21% above held-out (prose: 1–2%). The
   reference regime is too small to settle generalization on code.
 
+### Result: decision experiment in the engine (step 3)
+
+`bench/decide.py`, logs in `bench/results/decide/`. 5 random samples per corpus (code 5 MB,
+prose 32 MB), full held-out files. Held-out bytes/token relative to recycling on the same
+sample, mean ± sd over 5 samples (higher = better); gaps always with freeze cost 1:
+
+| corpus | vocab | recycling (abs.) | plain | recycling + gaps | recycling + gaps after 90% |
+|---|---|---|---|---|---|
+| code | 1024 | 2.875 | −3.5 ± 0.5% | +0.8 ± 0.1% | +1.0 ± 0.1% |
+| code | 4096 | 4.253 | −2.6 ± 0.4% | +1.1 ± 0.5% | +1.4 ± 0.1% |
+| code | 16384 | 5.846 | −2.9 ± 1.0% | +0.7 ± 0.5% | +1.0 ± 0.2% |
+| code | 32768 | 6.487 | −1.4 ± 0.9% | +0.8 ± 0.4% | +0.8 ± 0.2% |
+| prose | 1024 | 2.687 | −1.9 ± 0.2% | 0.0 ± 0.0% | 0.0 ± 0.0% |
+| prose | 4096 | 3.868 | −1.4 ± 0.3% | +0.1 ± 0.0% | +0.1 ± 0.0% |
+| prose | 16384 | 5.249 | −0.5 ± 0.3% | +0.3 ± 0.0% | +0.3 ± 0.0% |
+| prose | 32768 | 5.962 | −0.3 ± 0.2% | +0.4 ± 0.0% | +0.4 ± 0.0% |
+
+- **Gaps beat recycling in every one of the 40 code and 30 prose (vocab >= 4096) runs**, so
+  the effect is real. It is small: about +1% on code, +0.1–0.4% on prose.
+- Recycling over plain BPE is the larger step on code (+1.4–3.5%); on prose it shrinks with the
+  vocab (+1.9% at 1024, +0.3% at 32768), where gaps then add about as much again.
+- The hand-set `gap_after=0.9` is still as good as or better than the freeze cost alone on code,
+  with fewer templates (e.g. 160 vs 204 at 4096) and less time: Q̂ for early gaps is still too
+  optimistic, as the reference rollouts showed.
+- Cost: training time x3–5 with gaps (still seconds to two minutes), and Polish-notation
+  encodings.
+- Open question this does not answer: gaps together with word boundaries. The engine cannot
+  combine them (`pretokenize` trains on unique words), and that is where the reference and the
+  structure prototypes see the largest effects.
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie
 in the reference. In order:
 
-Status: 1 done (helps, see above), 2 done (chunks yes, chunk frequency no), 3 is next.
+Status: 1 done (helps, see above), 2 done (chunks yes, chunk frequency no), 3 done (gaps win
+consistently but by about 1% on code, less on prose). What follows from 3 is undecided.
 
 1. **Extension merges in the reference**: a merge of a token with a unit that has an argument,
    keyed by the head (`[G x] C` → template `A x B C`, and `C [G x]`). Removes the dead end at

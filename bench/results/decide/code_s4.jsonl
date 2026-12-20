@@ -1,0 +1,16 @@
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 1024, "config": "plain", "val_bpt": 2.7958, "train_s": 1.6, "ops": 768, "templates": 0, "template_share": 0.0}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 1024, "config": "recycle", "val_bpt": 2.8802, "train_s": 1.9, "ops": 1470, "templates": 0, "template_share": 0.0}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 1024, "config": "recycle+gaps", "val_bpt": 2.9018, "train_s": 4.6, "ops": 1502, "templates": 35, "template_share": 0.0201}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 1024, "config": "recycle+gaps after 0.9", "val_bpt": 2.9068, "train_s": 4.3, "ops": 1522, "templates": 26, "template_share": 0.0174}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 4096, "config": "plain", "val_bpt": 4.1645, "train_s": 2.3, "ops": 3840, "templates": 0, "template_share": 0.0}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 4096, "config": "recycle", "val_bpt": 4.2758, "train_s": 2.8, "ops": 7072, "templates": 0, "template_share": 0.0}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 4096, "config": "recycle+gaps", "val_bpt": 4.3518, "train_s": 13.9, "ops": 8798, "templates": 200, "template_share": 0.034}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 4096, "config": "recycle+gaps after 0.9", "val_bpt": 4.3368, "train_s": 8.0, "ops": 7060, "templates": 170, "template_share": 0.0221}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 16384, "config": "plain", "val_bpt": 5.7289, "train_s": 3.5, "ops": 16128, "templates": 0, "template_share": 0.0}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 16384, "config": "recycle", "val_bpt": 5.9436, "train_s": 4.1, "ops": 38514, "templates": 0, "template_share": 0.0}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 16384, "config": "recycle+gaps", "val_bpt": 5.9604, "train_s": 18.6, "ops": 38354, "templates": 500, "template_share": 0.0214}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 16384, "config": "recycle+gaps after 0.9", "val_bpt": 6.0009, "train_s": 12.4, "ops": 38028, "templates": 270, "template_share": 0.0123}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 32768, "config": "plain", "val_bpt": 6.433, "train_s": 4.0, "ops": 32512, "templates": 0, "template_share": 0.0}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 32768, "config": "recycle", "val_bpt": 6.606, "train_s": 5.1, "ops": 84996, "templates": 0, "template_share": 0.0}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 32768, "config": "recycle+gaps", "val_bpt": 6.6618, "train_s": 25.1, "ops": 84716, "templates": 630, "template_share": 0.013}
+{"corpus": "code", "mb": 5, "seed": 4, "vocab": 32768, "config": "recycle+gaps after 0.9", "val_bpt": 6.6673, "train_s": 16.1, "ops": 84670, "templates": 398, "template_share": 0.0105}
