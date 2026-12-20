@@ -1,10 +1,16 @@
 // Shared types for the PrunedBPE core.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
+#ifdef __linux__
+#include <sched.h>
+#endif
 
 namespace pbpe {
 
@@ -13,6 +19,23 @@ using slot_t = int32_t;  // index into the working-sequence arrays
 using cnt_t = int64_t;   // (weighted) counts
 
 constexpr int kNumBytes = 256;
+
+// Thread count when the caller passes threads <= 0. Never "all cores of the machine":
+//   1. PRUNEDBPE_THREADS, if set to a positive number;
+//   2. else the cores this process may run on (respects taskset / cpusets), at most kAutoThreadCap.
+constexpr int kAutoThreadCap = 16;
+inline int default_threads() {
+    if (const char* e = std::getenv("PRUNEDBPE_THREADS")) {
+        const int n = std::atoi(e);
+        if (n > 0) return n;
+    }
+    int n = int(std::thread::hardware_concurrency());
+#ifdef __linux__
+    cpu_set_t set;
+    if (sched_getaffinity(0, sizeof(set), &set) == 0) n = CPU_COUNT(&set);
+#endif
+    return std::max(1, std::min(n, kAutoThreadCap));
+}
 // In a token's expansion: where the hole content of a deleted gap token goes.
 constexpr tok_t kHole = -2;
 

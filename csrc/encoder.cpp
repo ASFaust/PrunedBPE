@@ -303,7 +303,7 @@ std::vector<int32_t> Encoder::encode_pretokenized(const std::string& text) const
 template <class F>
 static std::vector<std::vector<int32_t>> parallel_map(const std::vector<std::string>& texts, int threads, F f) {
     std::vector<std::vector<int32_t>> out(texts.size());
-    if (threads <= 0) threads = int(std::max(1u, std::thread::hardware_concurrency()));
+    if (threads <= 0) threads = default_threads();
     threads = std::max(1, std::min<int>(threads, int(texts.size())));
     std::vector<std::thread> pool;
     std::vector<std::exception_ptr> errors(threads);

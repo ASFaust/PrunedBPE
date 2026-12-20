@@ -252,3 +252,18 @@ def test_viz_pieces_cover_text():
         assert all(a[1] == b[0] for a, b in zip(covered, covered[1:]))  # disjoint, no holes
         for layout in (viz.svg_rows, viz.svg_matrix):
             assert layout(tok, text.splitlines()[0]).startswith("<svg")
+
+
+def test_default_threads_is_capped(monkeypatch):
+    """threads=0 must never mean "every core of the machine" (shared servers)."""
+    import os
+    from prunedbpe import _core
+    monkeypatch.delenv("PRUNEDBPE_THREADS", raising=False)
+    n = _core.default_threads()
+    assert 1 <= n <= 16
+    if hasattr(os, "sched_getaffinity"):
+        assert n <= len(os.sched_getaffinity(0))
+    monkeypatch.setenv("PRUNEDBPE_THREADS", "3")
+    assert _core.default_threads() == 3
+    monkeypatch.setenv("PRUNEDBPE_THREADS", "junk")
+    assert _core.default_threads() == n

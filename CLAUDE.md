@@ -28,15 +28,19 @@ PYTHONPATH=python:tests python -m pytest -q     # ~125 tests, ~2 s
 ```
 The code corpus is the stdlib of the Python that runs `prepare_data.py`; all results in the
 docs used Python 3.12.3. A different version gives different numbers (use `--stdlib` to point
-at a 3.12 stdlib for comparability). On the original PC the venv was `/home/andi/venv`.
+at a 3.12 stdlib for comparability). On the original PC the venv was `/home/andi/venv`. On the research server:
+`uv venv --python 3.12.3 venv`, then `uv pip install -e ".[test,bench]"`; its code corpus is a
+different sample than the PC's (other stdlib file set), so compare code numbers only within a run.
 
 ## Rules
-- **Cap every heavy job**: `MEM=8G CPUS=4 bench/run_limited.sh python ...` (systemd scope, or a
-  ulimit fallback). An uncapped benchmark once froze the user's PC. Start small, watch the
+- **Cap every heavy job**: `MEM=8G CPUS=4 bench/run_limited.sh python ...` (systemd scope, or
+  ulimit + taskset pinning; `CPULIST=40-43` pins to given cores). `threads=0` in the library means
+  `$PRUNEDBPE_THREADS`, else the usable cores, at most 16; never the whole machine. On the shared
+  research server never use all cores or all GPUs. An uncapped benchmark once froze the user's PC. Start small, watch the
   output, never pipe a long run through `tail`. Long runs go in the background.
 - **Always state the metric direction**: held-out bytes/token, *higher = better*.
 - Don't rebuild the `.so` while a process using it is running.
-- Commit only when asked. `master` is the main branch.
+- Commit and push regularly (after each tested unit of work or finished experiment). `master` is the main branch.
 - The user prefers the length-based recycling criterion (recycle only if the encoding gets
   shorter) over a frequency threshold (the old idea on branch `origin/just_freq_thresh`).
 - Python 3.9+ compatible library code; experiments may be rougher.

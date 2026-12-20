@@ -152,7 +152,7 @@ void gpt2_split(std::string_view data, std::vector<std::pair<size_t, size_t>>& o
 
 std::vector<std::pair<std::string_view, int64_t>> gpt2_count(const std::vector<std::string_view>& docs,
                                                               int threads, size_t region_bytes) {
-    if (threads <= 0) threads = int(std::max(1u, std::thread::hardware_concurrency()));
+    if (threads <= 0) threads = default_threads();
     size_t total = 0;
     for (auto d : docs) total += d.size();
     const size_t target =

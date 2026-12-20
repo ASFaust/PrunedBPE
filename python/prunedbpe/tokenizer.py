@@ -78,7 +78,8 @@ class Tokenizer:
         min_recycle_gain: minimum length reduction for a recycle; larger values stop training sooner.
         max_ops:          cap on the number of merge/delete ops.
         max_bytes:        train on a random sample of this many bytes (chunks of chunk_bytes).
-        threads:          threads for pretokenization (0 = all cores). Training itself is sequential.
+        threads:          threads for pretokenization (0 = $PRUNEDBPE_THREADS, else the cores this
+                          process may use, at most 16). Training itself is sequential.
         """
         if gaps and pretokenize:
             raise ValueError("gaps=True needs tokens across word boundaries; don't combine with pretokenize")

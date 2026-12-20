@@ -43,6 +43,8 @@ PYBIND11_MODULE(_core, m) {
             return res;
         },
         "data"_a);
+    m.def("default_threads", &default_threads,
+          "Threads used when threads <= 0: $PRUNEDBPE_THREADS, else the usable cores (capped).");
     m.def(
         "gpt2_count",
         [](py::list docs, int threads, size_t region_bytes) {
