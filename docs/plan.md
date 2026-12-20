@@ -247,17 +247,34 @@ higher = better):
 
 | corpus | vocab | recycling, replay | recycling, shortest parse | + refined | training time |
 |---|---|---|---|---|---|
-| prose | 4096 | 3.865 | 3.970 | 3.984 (+3.1% over replay) | 19 s → 23 s |
-| prose | 16384 | 5.245 | 5.420 | 5.440 (+3.7%) | 25 s → 33 s |
-| prose | 32768 | 5.954 | 6.158 | 6.176 (+3.7%) | 30 s → 40 s |
-| pycode | 4096 | 3.928 | 4.047 | 4.064 (+3.5%) | 15 s → 18 s |
-| pycode | 16384 | 5.234 | 5.415 | 5.436 (+3.9%) | 19 s → 25 s |
-| pycode | 32768 | 5.882 | 6.098 | 6.118 (+4.0%) | 22 s → 30 s |
+| prose | 4096 | 3.865 | 3.970 | 3.985 (+3.1% over replay) | 19 s → 24 s |
+| prose | 16384 | 5.245 | 5.420 | 5.442 (+3.8%) | 25 s → 34 s |
+| prose | 32768 | 5.954 | 6.158 | 6.179 (+3.8%) | 30 s → 42 s |
+| pycode | 4096 | 3.928 | 4.047 | 4.068 (+3.6%) | 15 s → 19 s |
+| pycode | 16384 | 5.234 | 5.415 | 5.437 (+3.9%) | 19 s → 27 s |
+| pycode | 32768 | 5.882 | 6.098 | 6.118 (+4.0%) | 22 s → 31 s |
 
-Refinement itself adds +0.3–0.4% over the shortest-parse encoder (the Python prototype got
-+0.4–1.0% on 8 MB with its extra trial phase and batch pairing; a trial phase is not in the
-engine yet) for 20–33% more training time. On unseen projects (`pycode_valnew`) the gains are
-the same size (e.g. vocab 16384: 5.169 → 5.353 → 5.367).
+Refinement itself adds +0.3–0.5% over the shortest-parse encoder for 25–40% more training time.
+On unseen projects (`pycode_valnew`) the gains are the same size (e.g. vocab 16384: 5.169 →
+5.353 → 5.367).
+
+Variants measured (8 MB, vocab 16384, one seed; held-out gain over the shortest-parse encoder,
+refinement time):
+
+| | prose | pycode |
+|---|---|---|
+| cover bound for the removal cost | +0.29%, 1.4 s | +0.43%, 1.4 s |
+| exact removal cost (default) | +0.34%, 1.7 s | +0.44%, 1.7 s |
+| + trials, stop after 8 failures in a row | +0.36%, 1.9 s | +0.45%, 2.0 s |
+| + trials, 32 | +0.51%, 6.9 s | +0.53%, 7.5 s |
+| cover bound + trials, 128 | +0.61%, 65 s | +0.63%, 26 s |
+| cover bound + trials, 512 | +0.63%, 176 s | +0.66%, 77 s |
+
+The trial phase (apply, undo unless shorter) finds more, up to about +0.65%, but only 1–2% of
+trials succeed, so it costs 4–100x the refinement time for +0.1–0.3 points. It is off by
+default (`refine_trials`). What is left is on the add side: the true gain of a new token exceeds
+its pair count wherever its string occurs with another segmentation; finding those candidates
+cheaply would be the next step if this is pursued.
 
 Gaps on the larger code corpus (`bench/results/decide/pycode*`, replay encoder): recycling + gaps
 is +0.8–1.0% over recycling at 32 MB and 128 MB, on held-out files and on unseen projects alike,
