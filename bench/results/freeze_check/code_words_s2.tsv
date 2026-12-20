@@ -1,0 +1,38 @@
+run_limited: no systemd user scope; ulimit -v 12G, pinned to cores 154-159
+# code 64 KB vocab 512 merge+rec+gap+count freeze 1.0 words sample 2
+# main: train 2.299 val 2.117 bytes/token (higher = better), L 28508, {'add': 256, 'replace': 76}, 30 forks  [256s]
+step	op	kind	rule	occ	frozen	I	A	F	A_val	alt	alt_frozen
+24	add	merge	·b	287	0	3	0	3	0	add:merge:·re	0
+48	add	merge	):	173	0	4	0	4	0	add:merge:ro	0
+75	add	merge	·"""	111	0	0	0	0	0	add:merge:····	0
+82	add	gap	↵·······␣.	103	0	2	43	-41	96	add:merge:ot	0
+93	add	gap	(␣,	93	0	3	68	-65	34	add:merge:ent	0
+103	add	merge	ff	84	0	1	0	1	0	add:merge:ab	0
+115	add	gap	·␣·	101	24	25	48	-23	-34	add:merge:rea	0
+122	add	gap	.␣·	109	0	39	87	-48	-143	add:merge:um	0
+129	add	merge	None	68	0	1	0	1	0	add:merge:ch	0
+155	add	gap	):␣·"""	56	0	1	11	-10	-21	add:merge:ize	0
+156	add	merge	ize	55	0	0	0	0	0	add:merge:·raise	0
+178	add	count	×3	111	44	105	100	5	44	add:merge:name	0
+187	add	gap	·=␣.	49	0	-2	61	-63	-41	add:gap:s␣·	2
+188	add	gap	s␣·	51	2	4	-7	11	-127	add:merge:coding	0
+192	add	merge	ult	46	0	1	0	1	0	add:merge:·byte	0
+204	add	gap	↵↵···␣·	43	0	1	-1	2	-3	add:merge:·open	0
+221	add	merge	ct	38	0	0	0	0	0	add:merge:·F	0
+223	add	gap	.␣·"""	38	0	1	12	-11	-21	add:merge:able	0
+231	add	gap	·'␣'	37	0	0	11	-11	-21	add:gap:↵␣·	0
+232	add	gap	↵␣·	37	0	1	38	-37	11	add:merge:·bytes	0
+250	add	merge	error	33	0	0	0	0	0	add:merge:···	0
+262	add	gap	↵·······␣·self	33	0	1	7	-6	12	add:merge:·import	0
+278	add	gap	(␣)	31	0	1	5	-4	-7	add:merge:mmand	0
+286	add	gap	=␣,	31	0	1	5	-4	-21	add:merge:pa	0
+288	add	merge	Base	30	0	0	0	0	0	add:merge:·de	0
+290	add	gap	s␣s	37	7	7	49	-42	-122	add:gap:c␣d	0
+291	add	gap	c␣d	30	0	1	4	-3	-13	add:merge:Retur	0
+305	add	gap	·␣n	28	0	1	2	-1	-2	add:merge:get	0
+319	add	gap	(␣):	27	0	1	1	0	19	add:merge:·ha	0
+320	add	merge	·ha	26	0	0	0	0	0	add:merge:ument	0
+# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val  [722s]
+# gap    n  18  I    +4.9  frozen    1.8  F   -19.8  A   +24.7  A>0 0.89  A_val   -22.4
+# count  n   1  I  +105.0  frozen   44.0  F    +5.0  A  +100.0  A>0 1.00  A_val   +44.0
+# merge  n  11  I    +0.9  frozen    0.0  F    +0.9  A    +0.0  A>0 0.00  A_val    +0.0

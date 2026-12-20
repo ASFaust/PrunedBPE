@@ -39,7 +39,7 @@ NB = 256
 
 class Grammar:
     def __init__(self, K=8, gaps=True, counters=True, recycle=True, words=False,
-                 min_count=2, min_gain=1, freeze_weight=0.0, replace_tries=2):
+                 min_count=2, min_gain=1, freeze_weight=0.0, replace_tries=2, outer_weight=0.0, rcut=False):
         self.K, self.gaps, self.counters, self.recycle, self.words = K, gaps, counters, recycle, words
         self.min_count, self.min_gain, self.freeze_weight, self.tries = min_count, min_gain, freeze_weight, replace_tries
         self.body = {}            # rule -> tuple of constants / PARAM
@@ -49,6 +49,9 @@ class Grammar:
         self.uses = {b: 0 for b in range(NB)}   # parameter uses in the body
         self.next_id = NB
         self.ops = []             # ("add", rule, kind, body) / ("remove", rule)
+        # Freeze-cost variants (see scan / _cut): count the unit's outer pairs too; in the
+        # mergeable threshold, account for merges that arrive through replaces.
+        self.outer_weight, self.rcut, self.min_rem = outer_weight, rcut, None
         self.banned = set()       # candidate keys the policy may not add (counterfactual rollouts)
 
     # ------------------------------------------------------------------ units
@@ -99,12 +102,18 @@ class Grammar:
 
     # ------------------------------------------------------------------ counting
     def scan(self, docs):
-        """Candidate table over the top-level units: key -> [occurrences, gain, frozen pairs]."""
+        """Candidate table over the top-level units: key -> [occurrences, gain, frozen, outer].
+
+        frozen = mergeable pairs between the argument and the rule's constants (they can never
+        merge once the argument sits in the hole); outer = mergeable pairs between the new unit's
+        ends and its neighbours (a unit with an argument never merges with anything: no
+        extension rules yet). "Mergeable" = the pair's count is at least _cut().
+        """
         K = self.K
         pc = defaultdict(int)       # non-overlapping pair counts (for merges and freeze estimates)
         last = {}
-        gapmid = defaultdict(list)  # gap key -> middle units of its counted occurrences
-        runs = defaultdict(list)    # n -> [(x, applications)]
+        gapmid = defaultdict(list)  # gap key -> (middle, left neighbour, right neighbour) per counted occurrence
+        runs = defaultdict(list)    # n -> [(x, applications, left neighbour, right neighbour or None)]
         for di, d in enumerate(docs):
             us, bounds = d["units"], d["bounds"]
             o = 0
@@ -126,7 +135,7 @@ class Grammar:
                         k = ("gap", a, b)
                         ld, li = last.get(k, (-1, -1))
                         if ld != di or i > li:
-                            gapmid[k].append(us[i + 1])
+                            gapmid[k].append((us[i + 1], us[i - 1] if i else None, us[i + 3] if i + 3 < n else None))
                             last[k] = (di, i + 2)
             if self.counters:
                 i = 0
@@ -136,33 +145,46 @@ class Grammar:
                         j += 1
                     L = j - i
                     for m in range(2, min(L, K) + 1):
-                        runs[m].append((us[i], L // m))
+                        # leftover units of the run stay at its right end
+                        runs[m].append((us[i], L // m, us[i - 1] if i else None,
+                                        us[j] if j < n and L % m == 0 else None))
                     i = j
         table = {}
         for k, cnt in pc.items():
-            table[k] = [cnt, cnt, 0]
+            table[k] = [cnt, cnt, 0, 0]
         cut = self._cut(pc)
         mergeable = lambda a, b: isinstance(a, int) and isinstance(b, int) and pc.get(("merge", a, b), 0) >= cut
         for k, mids in gapmid.items():
-            frozen = sum(mergeable(k[1], x) + mergeable(x, k[2]) for x in mids) if self.freeze_weight else 0
-            table[k] = [len(mids), len(mids), frozen]
+            frozen = sum(mergeable(k[1], x) + mergeable(x, k[2]) for x, _, _ in mids) if self.freeze_weight else 0
+            outer = sum(mergeable(p, k[1]) + mergeable(k[2], q) for _, p, q in mids) if self.freeze_weight else 0
+            table[k] = [len(mids), len(mids), frozen, outer]
         for m, rs in runs.items():
-            occ = sum(a for _, a in rs)
-            gain = sum(a * ((m - 1) * self.c(x) - 1) for x, a in rs)
-            frozen = sum(a * (m - 1) for x, a in rs if mergeable(x, x)) if self.freeze_weight else 0
+            occ = sum(r[1] for r in rs)
+            gain = sum(a * ((m - 1) * self.c(x) - 1) for x, a, _, _ in rs)
+            frozen = sum(a * (m - 1) for x, a, _, _ in rs if mergeable(x, x)) if self.freeze_weight else 0
+            outer = sum(mergeable(p, x) + mergeable(x, q) for x, _, p, q in rs) if self.freeze_weight else 0
             if gain > 0:
-                table[("count", m)] = [occ, gain, frozen]
+                table[("count", m)] = [occ, gain, frozen, outer]
         return table
 
     def _cut(self, pc):
-        """Count of the last merge still expected: the R-th largest pair count, R = free slots."""
+        """Count of the last merge still expected: the R-th largest pair count, R = free slots.
+
+        With rcut: merges also arrive through replaces, which pay for a pair as soon as its count
+        exceeds the cheapest removal cost. Without it the threshold in the full phase (R = 1) is
+        the largest count, so nothing counts as mergeable and the freeze cost vanishes.
+        """
         R = max(1, self.vocab - self.live)
         cs = sorted(pc.values(), reverse=True)
-        return max(self.min_count, cs[R - 1] if len(cs) >= R else self.min_count)
+        cut = cs[R - 1] if len(cs) >= R else self.min_count
+        if self.rcut and self.recycle and self.min_rem is not None:
+            cut = min(cut, self.min_rem + self.min_gain)
+        return max(self.min_count, cut)
 
     def score(self, row):
-        occ, gain, frozen = row
-        return gain - self.freeze_weight * frozen if occ >= self.min_count else float("-inf")
+        occ, gain, frozen, outer = row
+        cost = self.freeze_weight * (frozen + self.outer_weight * outer)
+        return gain - cost if occ >= self.min_count else float("-inf")
 
     def live_keys(self):
         keys = set()
@@ -316,17 +338,19 @@ class Grammar:
         table entry [occurrences, gain, frozen pairs] of the added rule.
         """
         vocab = self.vocab
-        table = self.scan(docs)
-        (s1, k1), (s2, _) = self.best(table, 2)
-        free = vocab - self.live
-        choice = ("add", k1, s1, table[k1]) if free > 0 and s1 > 0 else None
-        if self.recycle and self.body:
-            rem = []
+        rem = []
+        if self.recycle:
             for k in self.body:
                 occ, nested, cost = self.occurrences(docs, k)
                 if not nested:
                     rem.append((cost, k))
             rem.sort()
+        self.min_rem = rem[0][0] if rem else None
+        table = self.scan(docs)
+        (s1, k1), (s2, _) = self.best(table, 2)
+        free = vocab - self.live
+        choice = ("add", k1, s1, table[k1]) if free > 0 and s1 > 0 else None
+        if self.recycle and self.body:
             for cost, k in rem[: self.tries]:
                 sim = self.apply_remove(docs, k)
                 saved = self.snapshot()
@@ -442,7 +466,9 @@ def main():
     ap.add_argument("--vocab", type=int, default=512)
     ap.add_argument("--configs", nargs="+",
                     default=["merge", "merge+rec", "merge+rec+gap", "merge+rec+count", "merge+rec+gap+count"],
-                    help="'+'-joined: merge, rec, gap, count; nofreeze = ablation without the freeze cost")
+                    help="'+'-joined: merge, rec, gap, count; nofreeze = ablation without the freeze cost; "
+                         "outer = freeze cost counts the unit's outer pairs; rcut = mergeable threshold "
+                         "accounts for replaces")
     ap.add_argument("--freeze", type=float, default=1.0, help="freeze cost weight (1 = one token per lost merge)")
     ap.add_argument("--words", action="store_true", help="merges never cross GPT-2 word boundaries")
     ap.add_argument("--sample", type=int, default=0,
@@ -467,7 +493,8 @@ def main():
         f = set(cfg.split("+"))
         t0 = time.perf_counter()
         g = Grammar(gaps="gap" in f, counters="count" in f, recycle="rec" in f, words=args.words,
-                    freeze_weight=0.0 if "nofreeze" in f else args.freeze)
+                    freeze_weight=0.0 if "nofreeze" in f else args.freeze,
+                    outer_weight=float("outer" in f), rcut="rcut" in f)
         docs = g.train([g.parse_text(train)], args.vocab)
         toks = g.encode(val)
         assert g.decode(toks) == val, "roundtrip"

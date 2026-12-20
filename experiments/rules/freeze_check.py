@@ -82,7 +82,8 @@ def main():
     train, VAL = read("train", args.kb), read("val", args.val_kb)
     f = set(args.config.split("+"))
     g = Grammar(gaps="gap" in f, counters="count" in f, recycle="rec" in f, words=args.words,
-                freeze_weight=0.0 if "nofreeze" in f else args.freeze)
+                freeze_weight=0.0 if "nofreeze" in f else args.freeze,
+                outer_weight=float("outer" in f), rcut="rcut" in f)
     g.vocab = args.vocab
     g.stats = {"add": 0, "replace": 0}
     docs = [g.parse_text(train)]
@@ -107,17 +108,17 @@ def main():
             docs, z = g.apply(docs, choice)
             if job:
                 pending.append(dict(step=step, op=choice[0], kind=key[0], rule=g.show_rule(z),
-                                    occ=choice[3][0], frozen=choice[3][2], imm=before - g.length(docs),
+                                    occ=choice[3][0], frozen=choice[3][2], outer=choice[3][3], imm=before - g.length(docs),
                                     live=g.live, job=job))
         L, Lv = g.length(docs), len(g.encode(VAL))
         print(f"# main: train {len(train) / L:.3f} val {len(VAL) / Lv:.3f} bytes/token (higher = better), "
               f"L {L}, {g.stats}, {len(pending)} forks  [{time.perf_counter() - t0:.0f}s]", flush=True)
-        print("step\top\tkind\trule\tocc\tfrozen\tI\tA\tF\tA_val\talt\talt_frozen")
+        print("step\top\tkind\trule\tocc\tfrozen\touter\tI\tA\tF\tA_val\talt\talt_frozen")
         for p in pending:
             Lf, Lvf, imm_alt, alt, alt_frozen = p["job"].get()
             A, I = Lf - L, p["imm"] - imm_alt
             p.update(A=A, I=I, F=I - A, A_val=Lvf - Lv)
-            print(f"{p['step']}\t{p['op']}\t{p['kind']}\t{p['rule']}\t{p['occ']}\t{p['frozen']}\t{I}\t{A}\t"
+            print(f"{p['step']}\t{p['op']}\t{p['kind']}\t{p['rule']}\t{p['occ']}\t{p['frozen']}\t{p['outer']}\t{I}\t{A}\t"
                   f"{I - A}\t{p['A_val']}\t{alt}\t{alt_frozen}", flush=True)
     print(f"# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val"
           f"  [{time.perf_counter() - t0:.0f}s]")
@@ -125,7 +126,7 @@ def main():
         rows = [p for p in pending if p["kind"] == kind]
         if rows:
             m = lambda k: sum(p[k] for p in rows) / len(rows)
-            print(f"# {kind:6s} n {len(rows):3d}  I {m('I'):+7.1f}  frozen {m('frozen'):6.1f}  F {m('F'):+7.1f}  "
+            print(f"# {kind:6s} n {len(rows):3d}  I {m('I'):+7.1f}  frozen {m('frozen'):6.1f}  outer {m('outer'):6.1f}  F {m('F'):+7.1f}  "
                   f"A {m('A'):+7.1f}  A>0 {sum(p['A'] > 0 for p in rows) / len(rows):.2f}  A_val {m('A_val'):+7.1f}")
 
 

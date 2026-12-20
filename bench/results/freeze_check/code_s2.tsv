@@ -1,0 +1,25 @@
+run_limited: no systemd user scope; ulimit -v 12G, pinned to cores 136-141
+# code 64 KB vocab 512 merge+rec+gap+count freeze 1.0 sample 2
+# main: train 2.433 val 2.274 bytes/token (higher = better), L 26940, {'add': 256, 'replace': 75}, 17 forks  [263s]
+step	op	kind	rule	occ	frozen	I	A	F	A_val	alt	alt_frozen
+23	add	merge	↵············	306	0	17	0	17	0	add:merge:an	0
+45	add	merge	tu	161	0	4	0	4	0	add:merge:co	0
+75	add	merge	in·	107	0	0	0	0	0	add:merge:por	0
+102	add	merge	__	82	0	1	0	1	0	add:merge:········	0
+124	add	merge	um	66	0	2	0	2	0	add:merge:sp	0
+148	add	gap	·␣·	63	10	11	-7	18	20	add:merge:cod	0
+149	add	merge	cod	52	0	0	0	0	0	add:merge:file·	0
+177	add	merge	sup	45	0	0	0	0	0	add:merge:)↵········self.	0
+181	add	gap	'␣'	48	3	4	-6	10	26	add:merge:mode	0
+213	add	merge	crea	38	0	0	0	0	0	add:merge:bo	0
+236	add	merge	at	35	0	0	0	0	0	add:merge:)↵····	0
+240	replace	count	×3	60	0	38	35	3	7	replace:count:×7	0
+259	add	gap	a␣e·	32	0	1	3	-2	1	add:merge:comm	0
+264	add	merge	POP	31	0	0	0	0	0	add:merge:ER	0
+282	add	gap	(␣,·	39	9	10	13	-3	-5	add:merge:Return	0
+299	add	merge	imp	27	0	1	0	1	0	add:merge:label	0
+312	add	gap	=␣,·	26	0	1	1	0	-7	add:merge:which	0
+# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val  [504s]
+# gap    n   5  I    +5.4  frozen    4.4  F    +4.6  A    +0.8  A>0 0.60  A_val    +7.0
+# count  n   1  I   +38.0  frozen    0.0  F    +3.0  A   +35.0  A>0 1.00  A_val    +7.0
+# merge  n  11  I    +2.3  frozen    0.0  F    +2.3  A    +0.0  A>0 0.00  A_val    +0.0

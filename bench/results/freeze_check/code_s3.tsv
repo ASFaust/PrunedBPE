@@ -1,0 +1,32 @@
+run_limited: no systemd user scope; ulimit -v 12G, pinned to cores 142-147
+# code 64 KB vocab 512 merge+rec+gap+count freeze 1.0 sample 3
+# main: train 2.951 val 2.155 bytes/token (higher = better), L 22205, {'add': 256, 'replace': 119}, 24 forks  [249s]
+step	op	kind	rule	occ	frozen	I	A	F	A_val	alt	alt_frozen
+24	add	merge	an	302	0	4	0	4	0	add:merge:self._	0
+46	add	merge	is·	161	0	0	0	0	0	add:merge:↵↵····	0
+80	add	merge	hand	111	0	2	0	2	0	add:merge:to	0
+111	add	merge	""	78	0	1	0	1	0	add:merge:signal	0
+140	add	merge	exc	62	0	0	0	0	0	add:merge::·	0
+142	add	gap	E␣·	62	0	1	-171	172	11	add:merge:proces	0
+174	add	merge	ne	51	0	1	0	1	0	add:merge:code	0
+193	add	gap	_␣_	46	0	1	11	-10	16	add:merge:·is·	0
+200	replace	gap	,·␣,·	50	5	7	5	2	5	replace:merge:else	0
+206	add	merge	am	43	0	0	0	0	0	add:merge:,↵····························	0
+208	replace	gap	self._␣_	47	4	5	17	-12	3	replace:merge:self.	0
+227	add	gap	(␣,·	39	0	1	13	-12	11	add:merge:port·	0
+236	add	merge	ed·	37	0	0	0	0	0	add:merge:RE	0
+262	add	gap	T␣·	34	0	-1	-114	113	-67	add:gap:·␣·	2
+263	add	gap	·␣·	34	1	2	-11	13	42	add:merge:ssl	0
+264	add	merge	ssl	32	0	0	0	0	0	add:merge:waitpid	0
+290	add	merge	·GRE	29	0	0	0	0	0	add:merge:with·	0
+322	add	gap	ne␣_	28	0	1	5	-4	-29	add:merge:lock	0
+342	add	gap	__␣it	26	0	1	-25	26	-16	add:merge:class·	0
+349	add	gap	p␣s	26	0	1	-12	13	5	add:merge:thread	0
+350	add	merge	thread	25	0	0	0	0	0	add:merge:debug	0
+356	add	gap	t␣.	25	0	1	-13	14	-15	add:merge:colum	0
+368	replace	gap	CAPI␣LETT	24	0	0	8	-8	6	replace:gap:,·····#··GRE␣CAPI	0
+369	replace	count	×8	4	0	0	0	0	-15	replace:count:×6	0
+# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val  [557s]
+# gap    n  12  I    +1.7  frozen    0.8  F   +25.6  A   -23.9  A>0 0.50  A_val    -2.3
+# count  n   1  I    +0.0  frozen    0.0  F    +0.0  A    +0.0  A>0 0.00  A_val   -15.0
+# merge  n  11  I    +0.7  frozen    0.0  F    +0.7  A    +0.0  A>0 0.00  A_val    +0.0

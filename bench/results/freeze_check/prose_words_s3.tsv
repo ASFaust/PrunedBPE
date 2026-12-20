@@ -1,0 +1,29 @@
+run_limited: no systemd user scope; ulimit -v 12G, pinned to cores 178-183
+# prose 64 KB vocab 512 merge+rec+gap+count freeze 1.0 words sample 3
+# main: train 2.175 val 2.006 bytes/token (higher = better), L 30136, {'add': 256, 'replace': 41}, 22 forks  [246s]
+step	op	kind	rule	occ	frozen	I	A	F	A_val	alt	alt_frozen
+22	add	merge	or	385	0	9	0	9	0	add:merge:·b	0
+46	add	merge	·d	207	0	3	0	3	0	add:merge:·D	0
+69	add	merge	ll	135	0	1	0	1	0	add:merge:·was	0
+93	add	merge	ent	104	0	1	0	1	0	add:merge:op	0
+114	add	merge	·P	82	0	1	0	1	0	add:merge:et	0
+140	add	merge	ber	64	0	2	0	2	0	add:merge:lan	0
+156	add	gap	s␣·the	55	0	1	41	-40	5	add:merge:·Ra	0
+159	add	gap	e␣·the	56	2	4	-7	11	1	add:merge:·an	0
+163	add	merge	os	50	0	0	0	0	0	add:gap:ed␣·the	0
+164	add	gap	ed␣·the	50	0	1	-6	7	44	add:merge:ich	0
+188	add	merge	if	43	0	0	0	0	0	add:merge:ew	0
+215	add	merge	·In	38	0	0	0	0	0	add:merge:all	0
+219	add	gap	p␣e	38	0	1	-6	7	-23	add:merge:·de	0
+220	add	gap	e␣s	42	1	5	-19	24	20	add:merge:·de	0
+243	add	merge	·mo	33	0	0	0	0	0	add:merge:ess	0
+245	add	gap	·↵␣·=	33	0	0	-1	1	0	add:gap:·=␣·↵	0
+262	add	gap	p␣t	36	0	5	-17	22	25	add:merge:ave	0
+267	add	gap	r␣s	30	0	1	-22	23	26	add:merge:·inclu	0
+276	add	merge	ally	28	0	0	0	0	0	add:merge:atch	0
+282	add	gap	i␣s	33	5	6	6	0	49	add:merge:·Over	0
+293	add	gap	·=␣·↵	27	0	0	-25	25	32	add:gap:t␣·the	0
+294	add	gap	t␣·the	27	0	1	-25	26	40	add:merge:·Raëli	0
+# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val  [503s]
+# gap    n  11  I    +2.3  frozen    0.7  F    +9.6  A    -7.4  A>0 0.18  A_val   +19.9
+# merge  n  11  I    +1.5  frozen    0.0  F    +1.5  A    +0.0  A>0 0.00  A_val    +0.0
