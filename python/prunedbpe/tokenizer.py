@@ -46,6 +46,7 @@ class Tokenizer:
         gap_scale: float = 1.0,
         gap_freeze_weight: float = 1.0,
         refine: bool = False,
+        refine_trials: int = 0,
         min_count: int = 2,
         min_recycle_gain: int = 1,
         max_ops: Optional[int] = None,
@@ -67,6 +68,10 @@ class Tokenizer:
                           rarely used tokens by frequent adjacent pairs of the shortest
                           segmentation; csrc/refine.h). The tokenizer then encodes with the
                           shortest parse by default. Not with gaps or pretokenize.
+        refine_trials:    refine further by trial: once no replace is predicted to gain, apply
+                          the best candidate anyway and undo it unless the encoding got shorter,
+                          until this many have failed in a row. Slow for what it finds (about
+                          +0.1 points of bytes/token for 4x the refinement time at 32).
         gaps:             also allow gap actions: 1-gap template tokens like "(_)" (experimental).
                           Encodings are then in Polish (prefix) notation: a template id is
                           followed by the tokens of the unit in its hole.
@@ -130,7 +135,8 @@ class Tokenizer:
         train_tokens, refined = trainer.length, None
         if refine:
             refiner = _core.Refiner(docs, ops)
-            refiner.run(min_pair_count=min_count, min_gain=min_recycle_gain, threads=threads)
+            refiner.run(min_pair_count=min_count, min_gain=min_recycle_gain, threads=threads,
+                        trials=refine_trials)
             ops, train_tokens, refined = refiner.ops(), refiner.length, refiner.stats()
             refined["seconds"] = round(time.perf_counter() - t0 - t_init - t_train, 3)
             if verbose:

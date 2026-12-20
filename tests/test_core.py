@@ -308,8 +308,9 @@ def test_shortest_needs_merge_only_vocab():
         Tokenizer.train([text], 300, pretokenize="gpt2").encode(text, shortest=True)
 
 
-@pytest.mark.parametrize("seed", [0, 1, 2])
-def test_refine_keeps_an_exact_shortest_parse(seed):
+@pytest.mark.parametrize("seed,trials,exact", [(0, 0, False), (1, 0, False), (2, 0, True), (0, 25, False),
+                                               (1, 25, True), (2, 25, True), (3, 0, True)])
+def test_refine_keeps_an_exact_shortest_parse(seed, trials, exact):
     """The refiner's locally updated parse, counts and length equal a parse from scratch, every
     replace shortens the training encoding, and the encoder reproduces its length."""
     rng = random.Random(seed)
@@ -320,10 +321,11 @@ def test_refine_keeps_an_exact_shortest_parse(seed):
     base = Tokenizer.train(docs, 256 + 250)
     ref = _core.Refiner(docs, base.ops)
     lengths = []
+    accepted = lambda: ref.stats()["replaces"] + ref.stats()["trial_replaces"]
     for _ in range(400):                       # one replace at a time, verified after each
-        before = ref.stats()["replaces"]
-        ref.run(max_replaces=before + 1, threads=2)
-        if ref.stats()["replaces"] == before:
+        before = accepted()
+        ref.run(max_replaces=before + 1, threads=2, trials=trials, exact_removal=exact)
+        if accepted() == before:
             break
         assert ref.verify()
         lengths.append(ref.length)
@@ -331,7 +333,15 @@ def test_refine_keeps_an_exact_shortest_parse(seed):
     st = ref.stats()
     assert len(lengths) >= 5, "the test corpus should allow some replaces"
     assert lengths == sorted(lengths, reverse=True) and len(set(lengths)) == len(lengths)
-    assert st["length_before"] - st["length_after"] >= st["bound_gain"] >= st["replaces"]
+    assert st["length_before"] - st["length_after"] >= st["replaces"] + st["trial_gain"]
+    if not exact:                              # cover bound: guaranteed gains
+        assert st["length_before"] - st["length_after"] >= st["bound_gain"] + st["trial_gain"]
+        assert st["shortfalls"] == 0
+    assert st["bound_gain"] >= st["replaces"] and st["trial_gain"] >= st["trial_replaces"]
+    if trials:                                 # undone trials leave no trace (verified above)
+        assert st["trial_fails"] >= trials
+    else:
+        assert st["trial_fails"] == st["trial_replaces"] == 0
     tok = Tokenizer(ref.ops())
     assert tok.vocab_size == base.vocab_size
     assert sum(len(tok.encode(d, shortest=True)) for d in docs) == ref.length

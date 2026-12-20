@@ -169,8 +169,10 @@ void Refiner::initial_parse(int threads) {
     parsed_ = true;
 }
 
-// Parse the segments around the given byte spans again and update all counts.
-void Refiner::reparse(std::vector<std::pair<pos_t, pos_t>>& spans) {
+// Parse the segments around the given byte spans again and update all counts; returns the change
+// in length. With commit = false nothing is changed (a dry run: what would the change be?).
+int64_t Refiner::reparse(std::vector<std::pair<pos_t, pos_t>>& spans, bool commit) {
+    int64_t delta = 0;
     std::sort(spans.begin(), spans.end());
     std::vector<tok_t> old, fresh, from;
     std::vector<int32_t> best;
@@ -187,7 +189,8 @@ void Refiner::reparse(std::vector<std::pair<pos_t, pos_t>>& spans) {
         parse_segment(lo, hi, fresh, best, from, false);
         ++stats_.segments;
         stats_.segment_bytes += hi - lo;
-        if (fresh == old) continue;
+        delta += int64_t(fresh.size()) - int64_t(old.size());
+        if (!commit || fresh == old) continue;
         // neighbours across the two cuts (none at a document boundary)
         const bool doc_lo = std::binary_search(doc_start_.begin(), doc_start_.end(), lo);
         const bool doc_hi = std::binary_search(doc_start_.begin(), doc_start_.end(), hi);
@@ -215,8 +218,29 @@ void Refiner::reparse(std::vector<std::pair<pos_t, pos_t>>& spans) {
             p += pos_t(str_[t].size());
         }
         account(fresh, +1);
-        length_ += int64_t(fresh.size()) - int64_t(old.size());
     }
+    if (commit) length_ += delta;
+    return delta;
+}
+
+// What removing token k costs exactly: the growth of the shortest parse without it (dry run
+// over the segments that hold its occurrences). At most count(k) * (cover(k) - 1).
+cnt_t Refiner::removal_cost(tok_t k) {
+    if (!in_trie_[k] || count_[k] == 0) return 0;
+    std::vector<std::pair<pos_t, pos_t>> spans;
+    std::vector<pos_t>& w = where_[k];
+    size_t kept = 0;
+    for (pos_t p : w)
+        if (tok_at_[p] == k) w[kept++] = p;  // drop stale positions while we are here
+    w.resize(kept);
+    std::sort(w.begin(), w.end());
+    w.erase(std::unique(w.begin(), w.end()), w.end());
+    for (pos_t p : w) spans.emplace_back(p, pos_t(p + str_[k].size()));
+    const int32_t node = trie_find(str_[k]);
+    node_tok_[node] = -1;
+    const cnt_t cost = reparse(spans, false);
+    node_tok_[node] = k;
+    return cost;
 }
 
 // The fewest other live tokens that spell token k.
@@ -294,6 +318,66 @@ bool Refiner::best_pair(tok_t banned, tok_t& a, tok_t& b, cnt_t& c) {
     return found;
 }
 
+// Replace k by the concatenation of (a, b); returns by how much the parse got shorter.
+int64_t Refiner::apply(tok_t k, tok_t a, tok_t b) {
+    std::vector<std::pair<pos_t, pos_t>> spans;
+    ops_.push_back({DELETE, k, -1, -1});
+    alive_[k] = 0;
+    if (in_trie_[k]) {
+        node_tok_[trie_find(str_[k])] = -1;
+        in_trie_[k] = 0;
+        for (pos_t p : where_[k])
+            if (tok_at_[p] == k) spans.emplace_back(p, pos_t(p + str_[k].size()));
+    } else {
+        --shadows_[shadow_of_[k]];
+    }
+    std::vector<pos_t>().swap(where_[k]);
+    const tok_t z = tok_t(str_.size());
+    str_.push_back(str_[a] + str_[b]);
+    {
+        const int32_t node = trie_find(str_.back());
+        PBPE_CHECK(node < 0 || node_tok_[node] < 0, "refine: the new token already exists");
+    }
+    alive_.push_back(1);
+    in_trie_.push_back(0);
+    shadows_.push_back(0);
+    shadow_of_.push_back(-1);
+    count_.push_back(0);
+    where_.emplace_back();
+    ops_.push_back({MERGE, a, b, z});
+    trie_insert(z);
+    occurrences_of_string(str_[z], spans);
+    return -reparse(spans, true);
+}
+
+// Undo the last apply(k, ...): the newest token goes, k comes back. The shortest parse is a
+// function of the vocabulary, so the parse and all counts return to what they were.
+void Refiner::revert(tok_t k) {
+    const tok_t z = tok_t(str_.size()) - 1;
+    std::vector<std::pair<pos_t, pos_t>> spans;
+    for (pos_t p : where_[z])
+        if (tok_at_[p] == z) spans.emplace_back(p, pos_t(p + str_[z].size()));
+    node_tok_[trie_find(str_[z])] = -1;
+    alive_[k] = 1;
+    if (shadow_of_[k] >= 0) {
+        ++shadows_[shadow_of_[k]];
+    } else {
+        trie_insert(k);
+        occurrences_of_string(str_[k], spans);
+    }
+    reparse(spans, true);
+    PBPE_CHECK(count_[z] == 0, "refine: revert left occurrences of the removed token");
+    str_.pop_back();
+    alive_.pop_back();
+    in_trie_.pop_back();
+    shadows_.pop_back();
+    shadow_of_.pop_back();
+    count_.pop_back();
+    where_.pop_back();
+    ops_.pop_back();
+    ops_.pop_back();
+}
+
 void Refiner::run(const RefineConfig& cfg) {
     min_pair_count_ = cfg.min_pair_count;
     if (!parsed_) {
@@ -301,12 +385,15 @@ void Refiner::run(const RefineConfig& cfg) {
         stats_.length_before = length_;
     }
     std::vector<std::pair<cnt_t, tok_t>> cand;
-    std::vector<std::pair<pos_t, pos_t>> spans;
-    while (cfg.max_replaces < 0 || stats_.replaces < cfg.max_replaces) {
+    std::vector<uint8_t> tabu;  // tokens whose trial replace failed since the last success
+    int fails = 0;
+    auto accepted = [&] { return stats_.replaces + stats_.trial_replaces; };
+    while (cfg.max_replaces < 0 || accepted() < cfg.max_replaces) {
         // The cheapest removal among the least used tokens.
+        tabu.resize(str_.size(), 0);
         cand.clear();
         for (tok_t t = kNumBytes; t < tok_t(str_.size()); ++t)
-            if (alive_[t] && shadows_[t] == 0) cand.emplace_back(count_[t], t);
+            if (alive_[t] && shadows_[t] == 0 && !tabu[t]) cand.emplace_back(count_[t], t);
         if (cand.empty()) break;
         const size_t n_cand = std::min(cand.size(), size_t(std::max(1, cfg.candidates)));
         std::partial_sort(cand.begin(), cand.begin() + n_cand, cand.end());
@@ -314,7 +401,7 @@ void Refiner::run(const RefineConfig& cfg) {
         tok_t k = -1;
         for (size_t i = 0; i < n_cand; ++i) {
             const auto [cnt, t] = cand[i];
-            const cnt_t c = cnt == 0 ? 0 : cnt * (cover(t) - 1);
+            const cnt_t c = cnt == 0 ? 0 : cfg.exact_removal ? removal_cost(t) : cnt * (cover(t) - 1);
             if (c < cost) {
                 cost = c;
                 k = t;
@@ -322,41 +409,43 @@ void Refiner::run(const RefineConfig& cfg) {
         }
         tok_t a, b;
         cnt_t c;
-        if (!best_pair(k, a, b, c) || c - cost < cfg.min_gain) break;
-
-        // Replace k by (a, b).
-        ops_.push_back({DELETE, k, -1, -1});
-        alive_[k] = 0;
-        spans.clear();
-        if (in_trie_[k]) {
-            node_tok_[trie_find(str_[k])] = -1;
-            in_trie_[k] = 0;
-            for (pos_t p : where_[k])
-                if (tok_at_[p] == k) spans.emplace_back(p, pos_t(p + str_[k].size()));
-        } else {
-            --shadows_[shadow_of_[k]];
+        if (!best_pair(k, a, b, c)) break;
+        const cnt_t bound = c - cost;
+        if (bound >= cfg.min_gain) {
+            // Guaranteed with the cover bound. With the exact removal cost it can fall short in
+            // rare cases (removing k may break up some of the (a, b) adjacencies): then undo.
+            const int64_t before = length_;
+            const int64_t gain = apply(k, a, b);
+            PBPE_CHECK(cfg.exact_removal || gain >= bound, "refine: a replace gained less than its bound");
+            if (gain >= cfg.min_gain) {
+                ++stats_.replaces;
+                stats_.bound_gain += bound;
+                std::fill(tabu.begin(), tabu.end(), 0);
+                fails = 0;
+            } else {
+                revert(k);
+                PBPE_CHECK(length_ == before, "refine: revert did not restore the parse");
+                tabu[k] = 1;
+                ++stats_.shortfalls;
+            }
+            continue;
         }
-        std::vector<pos_t>().swap(where_[k]);
-        const tok_t z = tok_t(str_.size());
-        str_.push_back(str_[a] + str_[b]);
-        {
-            const int32_t node = trie_find(str_.back());
-            PBPE_CHECK(node < 0 || node_tok_[node] < 0, "refine: the new token already exists");
-        }
-        alive_.push_back(1);
-        in_trie_.push_back(0);
-        shadows_.push_back(0);
-        shadow_of_.push_back(-1);
-        count_.push_back(0);
-        where_.emplace_back();
-        ops_.push_back({MERGE, a, b, z});
-        trie_insert(z);
-        occurrences_of_string(str_[z], spans);
+        // Not guaranteed: try it, keep it only if the parse really gets shorter.
+        if (fails >= cfg.trials) break;
         const int64_t before = length_;
-        reparse(spans);
-        PBPE_CHECK(before - length_ >= c - cost, "refine: a replace gained less than its bound");
-        ++stats_.replaces;
-        stats_.bound_gain += c - cost;
+        const int64_t gain = apply(k, a, b);
+        if (gain >= cfg.min_gain) {
+            ++stats_.trial_replaces;
+            stats_.trial_gain += gain;
+            std::fill(tabu.begin(), tabu.end(), 0);
+            fails = 0;
+        } else {
+            revert(k);
+            PBPE_CHECK(length_ == before, "refine: revert did not restore the parse");
+            tabu[k] = 1;
+            ++fails;
+            ++stats_.trial_fails;
+        }
     }
     stats_.length_after = length_;
 }

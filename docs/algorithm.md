@@ -176,8 +176,15 @@ exactly; action = replace token k by the concatenation of two adjacent tokens (a
     count(a, b) - count(k) * (cover(k) - 1)  >=  min_recycle_gain
 
 (`count(a, b)`: adjacencies in the current parse, a guaranteed gain; `cover(k)`: the fewest other
-tokens that spell k, so the second term is the most a removal can cost). k is the cheapest of
-the 64 least used tokens, (a, b) the most frequent pair (lazy max-heap). Each replace is appended
+tokens that spell k, so the second term is the most a removal can cost). By default the removal
+cost is not this bound but exact: a dry-run re-parse, without k, of the segments that hold k's
+occurrences (cheap, the candidates are rarely used tokens). With the exact cost a replace can in
+principle fall short (removing k may break up some (a, b) adjacencies); it is then undone. k is
+the cheapest of the 64 least used tokens, (a, b) the most frequent pair (lazy max-heap).
+Optionally (`refine_trials`), once no replace is predicted to gain, the best candidate is applied
+anyway and undone unless the parse got shorter; about 1–2% of such trials succeed, so this is
+slow for what it finds. Undo works because the shortest parse is a function of the vocabulary:
+the new token is removed, k re-inserted, the affected segments parsed again. Each replace is appended
 to the op log as `DELETE k`, `MERGE (a, b)`, so the file format is unchanged; the tokenizer's
 meta says `parse: shortest` and `encode` then defaults to the shortest parse.
 

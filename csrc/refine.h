@@ -10,7 +10,9 @@
 // count(a, b) = adjacencies in the current parse (rewriting them is one valid parse, the shortest
 // is no longer); cover(k) = the fewest other tokens that spell k (re-spelling every k is one valid
 // parse). The replace with the cheapest k and the most frequent pair is taken while this bound
-// is at least min_gain. Each replace is appended to the op log as DELETE k, MERGE (a, b).
+// is at least min_gain. After that, optionally (trials), replaces without a guaranteed gain are
+// tried and kept only if the parse really gets shorter. Each replace is appended to the op log
+// as DELETE k, MERGE (a, b).
 //
 // Local updates: a position of the text is a *cut* if no vocabulary token matches the text across
 // it. Every parse has a token boundary at every cut, so the shortest parse is the concatenation
@@ -36,6 +38,12 @@ struct RefineConfig {
     int64_t max_replaces = -1;  // cap (-1: none)
     int candidates = 64;        // removal candidates per step: the least used tokens
     int threads = 0;            // for the initial parse (0 = default_threads())
+    // Once no replace has a guaranteed gain: also try replaces without one (apply, keep only if
+    // the parse really got shorter, else undo) until this many have failed in a row. 0 = off.
+    int trials = 0;
+    // Removal cost of a candidate: exact (dry-run re-parse of its occurrences) instead of the
+    // cover bound count(k) * (cover(k) - 1).
+    bool exact_removal = true;
 };
 
 struct RefineStats {
@@ -43,6 +51,10 @@ struct RefineStats {
     int64_t length_after = 0;
     int64_t replaces = 0;
     int64_t bound_gain = 0;     // sum of the guaranteed gains of the replaces taken
+    int64_t trial_replaces = 0; // replaces without a guaranteed gain that were kept
+    int64_t trial_gain = 0;     // what those gained
+    int64_t trial_fails = 0;    // trials undone
+    int64_t shortfalls = 0;     // replaces predicted to gain that did not, undone (exact_removal only)
     int64_t segments = 0;       // segments parsed again
     int64_t segment_bytes = 0;
 };
@@ -99,11 +111,14 @@ private:
     void parse_segment(pos_t lo, pos_t hi, std::vector<tok_t>& out, std::vector<int32_t>& best,
                        std::vector<tok_t>& from, bool cuts);
     void initial_parse(int threads);
-    void reparse(std::vector<std::pair<pos_t, pos_t>>& spans);
+    int64_t reparse(std::vector<std::pair<pos_t, pos_t>>& spans, bool commit);
+    cnt_t removal_cost(tok_t k);
     void pair_add(tok_t a, tok_t b, cnt_t d);
     int cover(tok_t k) const;
     void occurrences_of_string(const std::string& s, std::vector<std::pair<pos_t, pos_t>>& spans);
     bool best_pair(tok_t banned, tok_t& a, tok_t& b, cnt_t& c);
+    int64_t apply(tok_t k, tok_t a, tok_t b);
+    void revert(tok_t k);
 };
 
 }  // namespace pbpe

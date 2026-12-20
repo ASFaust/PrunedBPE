@@ -130,16 +130,19 @@ PYBIND11_MODULE(_core, m) {
             return Refiner(docs, ops_from_py(ops));
         }), "docs"_a, "ops"_a)
         .def("run", [](Refiner& r, int64_t min_pair_count, int64_t min_gain, int64_t max_replaces,
-                       int candidates, int threads) {
+                       int candidates, int threads, int trials, bool exact_removal) {
             RefineConfig cfg;
             cfg.min_pair_count = min_pair_count;
             cfg.min_gain = min_gain;
             cfg.max_replaces = max_replaces;
             cfg.candidates = candidates;
             cfg.threads = threads;
+            cfg.trials = trials;
+            cfg.exact_removal = exact_removal;
             py::gil_scoped_release release;
             r.run(cfg);
-        }, "min_pair_count"_a = 2, "min_gain"_a = 1, "max_replaces"_a = -1, "candidates"_a = 64, "threads"_a = 0)
+        }, "min_pair_count"_a = 2, "min_gain"_a = 1, "max_replaces"_a = -1, "candidates"_a = 64, "threads"_a = 0,
+           "trials"_a = 0, "exact_removal"_a = true)
         .def("ops", [](const Refiner& r) { return ops_to_py(r.ops()); })
         .def_property_readonly("length", &Refiner::length)
         .def("stats", [](const Refiner& r) {
@@ -149,6 +152,10 @@ PYBIND11_MODULE(_core, m) {
             d["length_after"] = s.length_after;
             d["replaces"] = s.replaces;
             d["bound_gain"] = s.bound_gain;
+            d["trial_replaces"] = s.trial_replaces;
+            d["trial_gain"] = s.trial_gain;
+            d["trial_fails"] = s.trial_fails;
+            d["shortfalls"] = s.shortfalls;
             d["segments"] = s.segments;
             d["segment_bytes"] = s.segment_bytes;
             return d;
