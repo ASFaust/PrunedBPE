@@ -307,7 +307,11 @@ bool Refiner::best_pair(tok_t banned, tok_t& a, tok_t& b, cnt_t& c) {
         b = key_second(key);
         c = a == b ? cnt / 2 : cnt;
         auto spaces = [&](tok_t t) { return str_[t].find_first_not_of(' ') == std::string::npos; };
-        const bool forbidden = space_prefix_ && str_[b].back() == ' ' && !(spaces(a) && spaces(b));
+        bool forbidden = space_prefix_ && str_[b].back() == ' ' && !(spaces(a) && spaces(b));
+        if (forbidden && space_prefix_ == 2) {
+            const std::string ab = str_[a] + str_[b];
+            forbidden = is_word_byte(uint8_t(ab[ab.find_last_not_of(' ')]));
+        }
         if (a == banned || b == banned || c < min_pair_count_ || forbidden) {
             skipped.push_back(heap_.top());
             heap_.pop();

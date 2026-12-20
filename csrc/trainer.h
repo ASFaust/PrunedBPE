@@ -63,7 +63,9 @@ public:
     // instead of a mix of both; a constraint on the merge actions, like word boundaries but
     // far weaker (tokens still cross words: " of the").
     explicit Trainer(const std::vector<std::string>& docs, const std::vector<int64_t>& weights = {},
-                     bool gaps = false, bool space_prefix = false);
+                     bool gaps = false, int space_prefix = 0);
+    // space_prefix = 2: only after a word (letter, digit, _, non-ASCII): "word " is forbidden,
+    // ", " and "\n    " are not.
 
     // Run the policy until the vocab is full and no action has negative estimated cost
     // (or max_ops is hit).
@@ -135,8 +137,9 @@ private:
     uint32_t tok_epoch_ = 0;
     int live_ = kNumBytes;
     bool gaps_ = false;
-    bool space_prefix_ = false;
-    std::vector<uint8_t> ends_space_, all_space_;  // token -> its bytes end in a space / are all spaces
+    int space_prefix_ = 0;
+    // token -> its bytes end in a space / are all spaces / its last non-space byte is a word byte
+    std::vector<uint8_t> ends_space_, all_space_, word_end_;
     cnt_t min_pair_count_ = 2;  // threshold the extension heap was built with
 
     // --- pairs ---
@@ -167,7 +170,9 @@ private:
 
     tok_t new_token(tok_t a, tok_t b, bool gap);
     bool pair_ok(tok_t a, tok_t b) const {
-        if (space_prefix_ && ends_space_[b] && !(all_space_[a] && all_space_[b])) return false;
+        if (space_prefix_ && ends_space_[b] && !(all_space_[a] && all_space_[b]) &&
+            (space_prefix_ == 1 || (all_space_[b] ? word_end_[a] : word_end_[b])))
+            return false;
         return arity_[a] + arity_[b] <= 1;
     }
     bool gap_ok(tok_t a, tok_t b) const { return arity_[a] == 0 && arity_[b] == 0; }

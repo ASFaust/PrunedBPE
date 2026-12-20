@@ -74,4 +74,9 @@ struct Op {
         if (!(cond)) throw std::runtime_error(std::string("prunedbpe: ") + (msg)); \
     } while (0)
 
+// A byte that is part of a word: letter, digit, underscore, or any byte of a non-ASCII character.
+inline bool is_word_byte(int c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c >= 0x80;
+}
+
 }  // namespace pbpe

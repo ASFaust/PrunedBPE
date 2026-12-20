@@ -11,7 +11,7 @@ namespace pbpe {
 // ---------------------------------------------------------------------------------------
 
 Trainer::Trainer(const std::vector<std::string>& docs, const std::vector<int64_t>& weights, bool gaps,
-                 bool space_prefix)
+                 int space_prefix)
     : gaps_(gaps), space_prefix_(space_prefix) {
     PBPE_CHECK(weights.empty() || weights.size() == docs.size(), "weights must match docs");
     size_t total = 0;
@@ -36,6 +36,7 @@ Trainer::Trainer(const std::vector<std::string>& docs, const std::vector<int64_t
         blen_.push_back(1);
         ends_space_.push_back(t == ' ');
         all_space_.push_back(t == ' ');
+        word_end_.push_back(is_word_byte(t));
         arity_.push_back(0);
         is_gap_.push_back(0);
         hole_count_.push_back(0);
@@ -85,6 +86,7 @@ tok_t Trainer::new_token(tok_t a, tok_t b, bool gap) {
     blen_.push_back(blen_[a] + blen_[b]);
     ends_space_.push_back(ends_space_[b]);
     all_space_.push_back(!gap && all_space_[a] && all_space_[b]);
+    word_end_.push_back(all_space_[b] ? word_end_[a] : word_end_[b]);
     arity_.push_back(gap ? 1 : arity_[a] + arity_[b]);
     is_gap_.push_back(gap);
     hole_count_.push_back(0);

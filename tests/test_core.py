@@ -385,6 +385,10 @@ def test_space_prefix(kw):
     assert any(v.startswith(b" ") and v.strip(b" ") for v in whole)        # " word" tokens exist
     assert any(len(v) > 1 and not v.strip(b" ") for v in whole)              # runs of spaces allowed
     assert tok.decode_bytes(tok.encode(text)) == text
+    wtok = Tokenizer.train([text.replace(b" ", b", ", 2000)], 256 + 250, space_prefix="word", **kw)
+    wv = [v if isinstance(v, bytes) else v[0] + v[1] for v in wtok.vocab()][256:]
+    assert not [v for v in wv if v.endswith(b" ") and v.rstrip(b" ")[-1:].isalnum()]
+    assert any(v.endswith(b", ") for v in wv)                               # allowed after punctuation
     free = Tokenizer.train([text], 256 + 250, **kw)
     assert any(v.endswith(b" ") and v.strip(b" ") for v in
                [v if isinstance(v, bytes) else v[0] + v[1] for v in free.vocab()][256:])

@@ -103,7 +103,10 @@ def main():
                          ("recycle+refine", dict(recycle=True, refine=True)),
                          ("plain, space prefix", dict(recycle=False, space_prefix=True)),
                          ("recycle, space prefix", dict(recycle=True, space_prefix=True)),
-                         ("recycle+refine, space prefix", dict(recycle=True, refine=True, space_prefix=True))):
+                         ("recycle+refine, space prefix", dict(recycle=True, refine=True, space_prefix=True)),
+                         ("plain, space prefix after words", dict(recycle=False, space_prefix="word")),
+                         ("recycle+refine, space prefix after words",
+                          dict(recycle=True, refine=True, space_prefix="word"))):
             if args.ours and name not in args.ours:
                 continue
             t0 = time.perf_counter()

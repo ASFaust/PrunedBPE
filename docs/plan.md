@@ -284,6 +284,41 @@ with sd <= 0.1; plain BPE is −0.9 to −1.9%. With 128 MB, training and held-o
 Open: gaps and the shortest parse cannot be combined yet (shortest derivation with templates),
 so today it is either +1% (gaps) or +3–4% (shortest parse + refinement).
 
+### Result: calibration against SentencePiece, and the space rule (`space_prefix`)
+
+`bench/calibrate.py`: vocabularies of SentencePiece (BPE and unigram, trained without splitting
+on whitespace) get the same token budget and are scored with our shortest-parse encoder.
+Held-out bytes/token, **higher = better**, 32 MB, mean of 2 samples (the samples agree within
+0.3 points), relative to recycle + refine (absolute values in its row). Raw:
+`bench/results/calibrate/`.
+
+| | prose 4096 | 16384 | 32768 | pycode 4096 | 16384 | 32768 |
+|---|---|---|---|---|---|---|
+| plain | −2.2% | −1.2% | −1.0% | −3.4% | −2.5% | −1.9% |
+| recycle + refine | 3.984 | 5.439 | 6.175 | 3.977 | 5.302 | 5.946 |
+| SentencePiece BPE | +0.4% | +0.8% | +0.8% | −7.9% | −7.5% | −6.5% |
+| SentencePiece unigram | +0.1% | −3.9% | −6.9% | −11.6% | −9.5% | −8.5% |
+| plain, `space_prefix=True` | +0.5% | +0.9% | +0.9% | −7.9% | −7.5% | −6.3% |
+| recycle + refine, `space_prefix=True` | **+3.3%** | +2.6% | +2.2% | −5.8% | −5.3% | −4.4% |
+| recycle + refine, `space_prefix="word"` | +3.0% | **+2.8%** | **+2.3%** | −1.6% | −0.9% | −0.8% |
+
+- SentencePiece's plain BPE beat our best on prose. The whole difference is its rule that no
+  piece ends in a space: our plain BPE with that rule (`space_prefix=True`: no merge may create
+  a token ending in a space, except a run of spaces) reproduces its numbers on both corpora.
+- On prose the rule stacks with recycling and refinement: +2.2–3.3% over the previous best, and
+  the training score improves as well. Without it the greedy policy splits its budget between
+  two conventions (`word ` and ` word`) for the same thing.
+- On code the rule costs 4–6%. Restricted to spaces after a word byte (`"word"`: `word ` is
+  forbidden, `, ` and newline + indentation are not) the prose gain stays and the code loss
+  shrinks to 0.8–1.6%, but it remains a loss. So it is a per-corpus option, off by default.
+- Top-down pruning (unigram) is behind everywhere except the smallest prose vocabulary: not
+  the missing lever.
+- In framework terms the rule is a constraint on the merge actions, hand-made like word
+  boundaries though far weaker. What it fixes is a real defect of the policy (duplicate
+  conventions cost slots, and the count of a pair does not see that), so the open question is
+  whether a Q̂ term can price that instead of a rule forbidding it, which might then also help
+  on code.
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie
