@@ -231,38 +231,62 @@ but `A` is inside G's hole and `H` starts the next unit. The neighbour pair ther
 **Replaces.** Every row exists in three forms: add the new rule into a free slot, or add it and
 remove one of its two constituents (first or second), inlining that constituent's other
 occurrences. That is 18 actions per candidate site; together with "replace an unrelated token"
-(the cheapest removals) this is the full list. What a removal costs depends on what is removed
-and where it occurs:
+(the cheapest removals) this is the full list.
 
-| removed token k | each remaining occurrence | cost per occurrence |
+#### Exact immediate cost
+
+One principle covers every action. Order within a replace: the add is applied first, then
+the removed token's *remaining* occurrences are inlined (as the engine's MERGE, DELETE).
+
+- **Add rule r:** `ΔL = −n_r`, n_r = occurrences the transition applies. Rows 1, 3–6 are one
+  occurrence per counted site, except when both constituents are the same token: then runs
+  (`A A A`, `G G G x`) apply ⌊length/2⌋ times, as for merges today. Row 2 is the one exception:
+  the gap transition also applies to occurrences it creates (nesting) and resolves overlaps, so
+  its skip-pair count only estimates n_r; exact means simulating (the reference does).
+- **Inlining one occurrence of k** replaces it by its body (its two children; dead children
+  inlined further, as now): cost `parts(k) − 1`. **Legality:** a hole holds exactly one unit.
+  Whether k's body is one unit depends on the row that made k:
+
+  | k made by | body | one unit? |
+  |---|---|---|
+  | row 1 (merge) | `A B` | no (2) |
+  | row 2 (base gap), with argument y | `A y B` | no (3) |
+  | row 3 / 4 (extension) | `A [G y]` / `[G y] B` | no (2) |
+  | row 5 (fill) | `[G A]` | **yes** |
+  | row 6 (template fill) | `[G [H y]]` | **yes** |
+
+  If the occurrence sits in the hole of a template F and the body is not one unit, F is inlined
+  at that occurrence as well (`parts(F) − 1` more), and the check repeats one level up, since F's
+  occurrence may sit in a hole too. Inlining a template frees its argument only for a base gap;
+  for an extension the argument stays in the child template.
+- **Replace (add r, remove constituent k):** `ΔL = −n_r + Σ cost(o)` over k's occurrences o not
+  swallowed by r (each applied occurrence of r swallows one occurrence of k, two if both
+  constituents are k). Exact: since r contains k, inlining k and the cascades cannot create
+  or destroy occurrences of r.
+- **Replace an unrelated token u by r:** as above with u's occurrences, plus the occurrences of r
+  that inlining u creates or destroys (the existing blind spot: only extensions are searched).
+
+This replaces today's rule that a token in a hole cannot be removed (infinite cost).
+
+#### Estimated future cost
+
+| term | applies to | estimate |
 |---|---|---|
-| plain, as a unit of its own | inlined to its parts | parts − 1 |
-| plain, **as an argument** `[G k]` | the hole takes one unit, so G is inlined there too: `A k₁ k₂ B` | (parts − 1) + 1 |
-| template G | inlined around its argument: `A x B`; x is a free unit again | + 1 |
+| slot value | every add / replace while the vocab grows | gain of the next-best candidate (unchanged) |
+| freeze | row 2 | per occurrence, the frozen pairs (A, x), (x, B) that would still be merged, **counted only for arguments x whose fill (row 5 / 6) would not be made** (fill count below the cut) |
+| unlock | removing a template | released arguments' pairs, only for base gaps (extensions keep the argument frozen) |
+| none | rows 1, 3, 4, 5, 6 | rows 3–6 freeze nothing new |
 
-Occurrences swallowed by the rule added in the same step are not inlined. The second line is
-what the engine lacks today: it gives a token that sits in any hole an infinite removal cost,
-so arguments are exempt from recycling.
+Why the fill changes the freeze cost: unfrozen, `A x B` → 1 token takes two merges (two slots);
+with the gap it takes G (one slot shared by every argument) plus fill (G, x) (one slot). So for
+an argument frequent enough to be filled nothing is lost; the loss is the frozen pairs of the
+rare arguments. **Hypothesis**, to be checked with rollouts (true future cost vs estimate) before
+the engine. Under the shortest-parse transition the parse is re-optimized after every action,
+so nothing is frozen and this term disappears altogether.
 
-**Future-cost terms per row** (Ĥ, on top of the exact immediate cost):
-
-| row | freeze | unlock |
-|---|---|---|
-| 1 | none | none |
-| 2 | the pairs (A, x) and (x, B) of every occurrence | |
-| 3, 4 | none new for x (already frozen); A or B can no longer pair outward on its own | |
-| 5 | none | **gives back** what freezing A cost: `[G A]` is a plain unit and pairs freely |
-| 6 | none new | none |
-| removing a template | | its arguments pair again with both sides (existing unlock gain) |
-| removing an argument token | | none; costs the template at those occurrences (table above) |
-
-Row 5 is the counterpart of the freeze cost: a frequent argument is not lost to merging, it is
-recovered by one fill. The freeze estimate of row 2 should therefore count only frozen pairs
-that a later fill would *not* recover; how to estimate that is open and to be measured with
-rollouts (they showed a true future cost 20x the old estimate without rows 3–6).
-
-**Constraints that apply to every row:** minimum count; the space rule on the bytes of the
-resulting rule (for a template: on each side of the hole separately); arity ≤ 1.
+**Constraints that apply to every row:** minimum count; arity ≤ 1; the space rule on the bytes
+of the resulting rule, for a template on each side of the hole separately. Whether the space
+rule helps with templates is to be ablated (on / off), not assumed.
 
 **Order of work:** reference implementation first (exact counts, small data, rollouts), then
 the engine, and with it a shortest-derivation encoder, since the shortest parse, refinement
