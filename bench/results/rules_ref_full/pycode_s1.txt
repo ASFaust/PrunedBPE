@@ -1,2 +1,12 @@
 run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 140
 pycode: train 64 KB, val 64 KB, vocab 512, sample 1, 16 chunks  (val bytes/token, higher = better)
+merge+rec                      val 2.002  train 2.363  live {'merge': 256}  adds 256 replaces 91 constituent replaces 0  [61s]
+merge+rec+space                val 1.973  train 2.331  live {'merge': 256}  adds 256 replaces 91 constituent replaces 0  [63s]
+merge+rec+full                 val 2.002  train 2.363  live {'merge': 256}  adds 256 replaces 11 constituent replaces 81  [84s]
+merge+rec+gap                  val 2.014  train 2.378  live {'merge': 247, 'gap': 9}  adds 256 replaces 94 constituent replaces 0  [179s]
+merge+rec+gap+ext              val 2.013  train 2.379  live {'merge': 247, 'gap': 8, 'ext': 1}  adds 256 replaces 95 constituent replaces 0  [185s]
+merge+rec+gap+ext+fill         val 2.013  train 2.379  live {'merge': 247, 'gap': 8, 'ext': 1}  adds 256 replaces 95 constituent replaces 0  [188s]
+merge+rec+gap+ext+fill+nest+crep val 2.014  train 2.378  live {'merge': 247, 'gap': 8, 'ext': 1}  adds 256 replaces 13 constituent replaces 86  [193s]
+merge+rec+gap+full             val 2.014  train 2.375  live {'merge': 240, 'gap': 9, 'fill': 6, 'ext': 1}  adds 256 replaces 17 constituent replaces 81  [185s]
+merge+rec+gap+full+space       val 1.971  train 2.341  live {'merge': 234, 'gap': 13, 'fill': 6, 'ext': 3}  adds 256 replaces 16 constituent replaces 78  [171s]
+    "␣"  ·␣·  ↵····␣·  """  (␣,·  np.  .␣p  ·␣.  (self,·  _␣_  andom␣atrix  ,·"␣"  an␣e(  mark  EnsembleModel  M␣C  )↵↵····␣·  ·␣a  ↵↵····␣·  ·␣e  e␣(  ↵def·test_

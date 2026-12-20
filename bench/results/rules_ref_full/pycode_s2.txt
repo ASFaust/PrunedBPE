@@ -1,2 +1,12 @@
 run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 141
 pycode: train 64 KB, val 64 KB, vocab 512, sample 2, 16 chunks  (val bytes/token, higher = better)
+merge+rec                      val 2.049  train 2.397  live {'merge': 256}  adds 256 replaces 76 constituent replaces 0  [57s]
+merge+rec+space                val 2.010  train 2.368  live {'merge': 256}  adds 256 replaces 77 constituent replaces 0  [58s]
+merge+rec+full                 val 2.049  train 2.396  live {'merge': 256}  adds 256 replaces 9 constituent replaces 69  [78s]
+merge+rec+gap                  val 2.060  train 2.404  live {'merge': 248, 'gap': 8}  adds 256 replaces 76 constituent replaces 0  [168s]
+merge+rec+gap+ext              val 2.060  train 2.404  live {'merge': 248, 'gap': 8}  adds 256 replaces 76 constituent replaces 0  [172s]
+merge+rec+gap+ext+fill         val 2.060  train 2.404  live {'merge': 248, 'gap': 8}  adds 256 replaces 76 constituent replaces 0  [175s]
+merge+rec+gap+ext+fill+nest+crep val 2.057  train 2.404  live {'merge': 249, 'gap': 7}  adds 256 replaces 9 constituent replaces 68  [185s]
+merge+rec+gap+full             val 2.061  train 2.400  live {'merge': 240, 'gap': 10, 'fill': 6}  adds 256 replaces 11 constituent replaces 65  [170s]
+merge+rec+gap+full+space       val 2.014  train 2.366  live {'merge': 235, 'gap': 15, 'fill': 6}  adds 256 replaces 8 constituent replaces 66  [165s]
+    ↵····␣·  ·␣·  "␣"  ",·"  ↵····def·test_  ↵····assert·periodicity(  _␣c  ·␣e  ·␣t  ),·x)·==·  ·␣s  f␣m  [␣]  """  ·␣d  p␣(  (␣,·  self  '␣↵····  ↵············␣·  )·␣·

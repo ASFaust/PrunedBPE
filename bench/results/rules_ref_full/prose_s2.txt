@@ -1,2 +1,12 @@
 run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 144
 prose: train 64 KB, val 64 KB, vocab 512, sample 2, 16 chunks  (val bytes/token, higher = better)
+merge+rec                      val 2.067  train 2.147  live {'merge': 256}  adds 256 replaces 30 constituent replaces 0  [56s]
+merge+rec+space                val 2.088  train 2.153  live {'merge': 256}  adds 256 replaces 25 constituent replaces 0  [57s]
+merge+rec+full                 val 2.069  train 2.146  live {'merge': 256}  adds 256 replaces 2 constituent replaces 28  [77s]
+merge+rec+gap                  val 2.072  train 2.148  live {'merge': 252, 'gap': 4}  adds 256 replaces 29 constituent replaces 0  [175s]
+merge+rec+gap+ext              val 2.072  train 2.148  live {'merge': 252, 'gap': 4}  adds 256 replaces 29 constituent replaces 0  [174s]
+merge+rec+gap+ext+fill         val 2.072  train 2.148  live {'merge': 252, 'gap': 4}  adds 256 replaces 29 constituent replaces 0  [174s]
+merge+rec+gap+ext+fill+nest+crep val 2.076  train 2.148  live {'merge': 251, 'gap': 5}  adds 256 replaces 3 constituent replaces 28  [182s]
+merge+rec+gap+full             val 2.058  train 2.125  live {'merge': 228, 'gap': 4, 'fill': 23, 'ext': 1}  adds 256 replaces 1 constituent replaces 21  [158s]
+merge+rec+gap+full+space       val 1.956  train 1.998  live {'gap': 6, 'merge': 223, 'fill': 10, 'ext': 17}  adds 256 replaces 1 constituent replaces 24  [155s]
+    ·␣·  ·t␣·  e␣·  ·,·  ·.·  ·"·  ·of·t␣·  ed·t␣·  ing·t␣·  e␣·of  e␣·w  ·↵·  e␣·t  ed·in  ate␣·  @␣@  e␣·in  e␣·b  ·the·s  e␣·and  ·)·  e␣·h  e␣·on  e␣·s  ·t␣·b  ·␣0  ·(·  ·␣p  ·t␣·f  ee␣·  ed·f  ie␣·  ·a·s

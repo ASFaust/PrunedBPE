@@ -1,2 +1,26 @@
 run_limited: no systemd user scope; ulimit -v 16G, pinned to cores 154-157
 # pycode 64 KB vocab 512 merge+rec+gap freeze 1.0 sample 2 chunks 16
+# main: train 2.404 val 2.060 bytes/token (higher = better), L 27260, {'add': 256, 'replace': 76, 'crep': 0}, 19 forks  [214s]
+step	op	kind	rule	occ	frozen	outer	I	A	F	A_val	alt	alt_frozen
+22	add	merge	pe	286	0	0	6	0	6	0	add:merge:as	0
+46	add	merge	is	134	0	0	1	0	1	0	add:merge:assert·	0
+69	add	merge	lo	98	0	0	1	0	1	0	add:merge:s(	0
+93	add	merge	',·	80	0	0	1	0	1	0	add:merge:)·==·	0
+120	add	gap	·␣·	88	22	20	25	20	5	61	add:merge:ta	0
+121	add	merge	ta	63	0	0	0	0	0	0	add:merge:["	0
+148	add	merge	in(	52	0	0	0	0	0	0	add:merge:por	0
+173	add	merge	Test	47	0	0	0	0	0	0	add:merge:)↵↵····	0
+175	add	gap	f␣m	47	0	0	1	17	-16	69	add:merge:all	0
+211	add	merge	d.	40	0	0	0	0	0	0	add:merge:Se	0
+238	add	merge	pl	35	0	0	0	0	0	0	add:merge:es	0
+262	replace	gap	e␣u	39	6	39	-27	-6	-21	-75	add:gap:_␣t	1
+263	add	gap	_␣t	34	1	2	2	6	-4	53	add:merge:True	0
+276	add	gap	(␣,·	42	10	0	11	11	0	15	add:merge:return·	0
+281	add	merge	),↵············	31	0	0	1	0	1	0	add:merge:),·x)·==·	0
+293	add	gap	·␣e	32	2	2	3	4	-1	-24	add:merge:"""	0
+308	add	merge	Inter	27	0	0	0	0	0	0	add:merge:an(	0
+315	add	gap	'␣'	48	0	25	21	22	-1	63	add:merge:·in·	0
+317	add	gap	_␣_	27	0	0	3	4	-1	-1	add:merge:"]·=·	0
+# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val  [441s]
+# gap    n   8  I    +4.9  frozen    5.1  outer   11.0  F    -4.9  A    +9.8  A>0 0.88  A_val   +20.1
+# merge  n  11  I    +0.9  frozen    0.0  outer    0.0  F    +0.9  A    +0.0  A>0 0.00  A_val    +0.0

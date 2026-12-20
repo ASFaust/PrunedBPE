@@ -363,6 +363,39 @@ byte: the linked-list parse plus position lists). Refinement stays a small share
 replaces; the 2 GiB buffer limit was not reached). Held-out gains flatten beyond ~128 MB at this
 vocab size. Raw: `bench/results/scale/`.
 
+### Result: the complete one-argument action set in the reference (64 KB, vocab 512)
+
+Actions of `docs/actions.md` in `experiments/rules/rules.py` (`ext`, `fill`, `nest`, `crep`,
+`ffreeze`, `space`; `full` = the first five). 3 samples of 16 chunks, held-out bytes/token
+relative to merge+rec (**higher = better**), per sample and mean. Raw:
+`bench/results/rules_ref_full/`, rollouts `bench/results/freeze_check_full/`.
+
+| config | pycode | prose |
+|---|---|---|
+| merge+rec+space | −1.4 −1.9 −1.6 (−1.7%) | +1.1 +1.0 +0.2 (+0.8%) |
+| merge+rec+full (no gaps: constituent replaces only) | 0.0 0.0 −0.3 (−0.1%) | 0.0 +0.1 0.0 (+0.1%) |
+| merge+rec+gap | +0.6 +0.5 −0.2 (+0.3%) | +0.1 +0.2 0.0 (+0.1%) |
+| + ext | same (+0.3%) | same (+0.1%) |
+| + ext + fill | identical to + ext | identical to + ext |
+| + ext + fill + nest + crep | +0.6 +0.4 −0.3 (+0.2%) | +0.1 +0.4 0.0 (+0.2%) |
+| + ffreeze (= gap+full) | +0.6 +0.6 −0.3 (+0.3%) | −0.9 −0.4 −0.9 (**−0.7%**) |
+| gap+full+space | −1.5 −1.7 −1.2 (−1.5%) | −2.5 −5.4 −3.2 (**−3.7%**) |
+
+- At this scale the new actions change nothing: 8 gap rules on code, 1–2 on prose; a fill is
+  never worth a slot unless the freeze cost is lowered.
+- **Fill-aware freeze cost (`ffreeze`) is refuted on prose**: it lowers the freeze cost, more
+  gaps are taken (4 gaps, 13 fills) and the result is 0.7% worse, also on the training text
+  (−1.1%). Arguments frequent enough to be filled are not free.
+- **Space rule with templates is bad** (prose −3.7%, alone +0.8%): the policy routes around the
+  forbidden `word·` merges with templates (`·␣·`, 7 extensions, 11 fills). The rule would have
+  to cover templates differently; not pursued until templates pay at all.
+- Rollouts on code (3 samples): old gap set and full set end at the same held-out value
+  (2.014 / 2.061 / 2.120 vs 2.014 / 2.060 / 2.122). With the old set a gap add was right in
+  88–100% of forks (mean advantage +10 to +30 tokens), i.e. no hidden cost on these chunked
+  samples; the earlier +883 came from contiguous samples.
+- The test bed is too small to decide whether the complete set matters; a 256 KB / vocab 1024
+  round is the next check.
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie

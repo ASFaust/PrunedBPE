@@ -76,7 +76,7 @@ table above replaces that (reference: `nest`).
 | term | on | estimate | status |
 |---|---|---|---|
 | slot value | every add / replace while the vocab grows | gain of the next-best candidate | engine, reference |
-| freeze | rows 2, 7 | per occurrence, frozen pairs (A, x), (x, B) whose count is at least `cut`; **with fills available: only for arguments x whose fill count is below `cut`** | old form in engine (`gap_freeze_weight`); new form in the reference (`ffreeze`), a hypothesis being checked with rollouts |
+| freeze | rows 2, 7 | per occurrence, frozen pairs (A, x), (x, B) whose count is at least `cut`; **with fills available: only for arguments x whose fill count is below `cut`** | old form in engine (`gap_freeze_weight`); the fill-aware form (`ffreeze` in the reference) made prose 0.7% worse at 64 KB / vocab 512: not adopted |
 | unlock | removing a base gap or counter | released arguments' pairs with count at least `cut` (counts extrapolated from a sample) | engine |
 | generalization | every add | minimum count (`min_pair_count`) | engine, reference |
 | parse mismatch | every add | not estimated | open |

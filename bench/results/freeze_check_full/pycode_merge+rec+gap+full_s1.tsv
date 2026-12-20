@@ -1,2 +1,34 @@
 run_limited: no systemd user scope; ulimit -v 16G, pinned to cores 162-165
 # pycode 64 KB vocab 512 merge+rec+gap+full freeze 1.0 sample 1 chunks 16
+# main: train 2.375 val 2.014 bytes/token (higher = better), L 27591, {'add': 256, 'replace': 17, 'crep': 81}, 27 forks  [276s]
+step	op	kind	rule	occ	frozen	outer	I	A	F	A_val	alt	alt_frozen
+22	add	merge	st	266	0	0	4	0	4	0	add:merge:or	0
+32	add	gap	)␣↵········	245	31	361	45	0	45	0	add:merge:),	0
+35	add	gap	"␣"	225	45	215	48	9	39	113	add:merge:t_	0
+51	add	merge	pe	142	0	0	134	0	134	0	crep:merge:and	0
+65	add	gap	me␣t	132	0	196	14	0	14	0	add:merge:)·	0
+77	add	merge	)↵········	98	0	0	3	0	3	0	add:merge:ue	0
+99	add	gap	i␣(	94	16	121	49	-39	88	-27	crep:merge:ction	0
+107	add	merge	0.	75	0	0	1	0	1	0	add:merge:or·	0
+109	replace	gap	·␣·	170	41	52	16	129	-113	131	add:gap:f␣m	1
+110	add	gap	f␣m	79	1	69	4	0	4	0	add:merge:s(	0
+137	add	merge	ab	63	0	0	15	0	15	0	crep:merge:np.	0
+166	add	merge	the·	51	0	0	0	0	0	0	add:merge:mb	0
+171	add	gap	(␣,·	62	12	12	13	25	-12	5	add:merge:rix	0
+195	add	merge	timedelta	44	0	0	31	0	31	0	crep:merge:,·0.	0
+204	crep	gap	sympy␣stat	42	0	20	0	24	-24	6	add:merge:Tr	0
+208	replace	gap	o␣·	45	3	18	4	-5	9	-8	replace:merge:comp	0
+214	add	gap	m␣k	41	0	0	36	0	36	0	crep:merge:)·-	0
+218	replace	gap	t␣p	51	6	0	-30	-1	-29	2	add:merge:,·0),↵········(2	0
+232	add	merge	self._	36	0	0	0	0	0	0	add:merge:y·	0
+237	crep	gap	andom␣atrix	36	0	0	-6	30	-36	-28	add:merge:--	0
+269	add	merge	res	33	0	0	14	0	14	0	crep:merge:function	0
+272	add	gap	_␣_	39	6	2	7	7	0	4	add:merge:"""↵····	0
+286	add	gap	an␣e(	31	0	0	1	6	-5	3	add:merge:ing·	0
+306	add	gap	t·␣·	33	4	0	20	5	15	-30	crep:fill:of·	0
+310	add	gap	M␣C	29	0	0	1	4	-3	-22	add:merge:)↵↵↵	0
+311	add	merge	)↵↵↵	28	0	0	10	0	10	0	crep:merge:method	0
+338	add	merge	cli	26	0	0	0	0	0	0	add:merge:↵····"""	0
+# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val  [850s]
+# gap    n  16  I   +13.9  frozen   10.3  outer   66.6  F    +1.8  A   +12.1  A>0 0.56  A_val    +9.3
+# merge  n  11  I   +19.3  frozen    0.0  outer    0.0  F   +19.3  A    +0.0  A>0 0.00  A_val    +0.0
