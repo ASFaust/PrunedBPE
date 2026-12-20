@@ -145,3 +145,29 @@ def test_unfold_when_deleting_inside_a_hole():
     t.gap_merge(ord("("), ord(")"))
     with pytest.raises(RuntimeError):
         t.remove_token(x)
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_freeze_weight_consistent(seed):
+    rng = random.Random(seed)
+    alpha = rng.choice([b"(ab)", b"([x]) ,", b"\"a b\""])
+    docs = random_docs(seed, n_docs=rng.randint(1, 5), alphabet=alpha, max_len=500)
+    t = _core.Trainer(docs, gaps=True)
+    t.train(300, recycle=bool(seed % 2), gap_freeze_weight=rng.choice([0.5, 1.0, 2.0]),
+            gap_sample=rng.choice([4, 256]), callback=lambda *a: t.verify())
+    enc = _core.Encoder(t.ops())
+    for d, s in zip(docs, t.sequences()):
+        assert enc.encode_internal(d) == s
+        assert enc.decode(enc.encode(d)) == d
+
+
+def test_freeze_weight_rescues_early_gaps():
+    # Templates around frequent words: unpenalized gaps freeze the words in holes early.
+    rng = random.Random(1)
+    words = [b"alpha", b"beta", b"gamma", b"delta", b"omega"]
+    text = b" ".join(b"(" + rng.choice(words) + b")" for _ in range(3000))
+    sizes = {}
+    for fw in (0.0, 1.0):
+        tok = Tokenizer.train(text, 300, gaps=True, gap_after=0.0, gap_freeze_weight=fw)
+        sizes[fw] = len(tok.encode(text))
+    assert sizes[1.0] <= sizes[0.0]

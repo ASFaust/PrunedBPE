@@ -73,7 +73,8 @@ PYBIND11_MODULE(_core, m) {
         .def(
             "train",
             [](Trainer& t, int vocab_size, bool recycle, int64_t min_pair_count, int64_t min_recycle_gain,
-               int64_t max_ops, int gap_after, double gap_scale, py::object callback, int64_t callback_every) {
+               int64_t max_ops, int gap_after, double gap_scale, double gap_freeze_weight, int gap_sample,
+               py::object callback, int64_t callback_every) {
                 TrainConfig cfg;
                 cfg.vocab_size = vocab_size;
                 cfg.recycle = recycle;
@@ -82,6 +83,8 @@ PYBIND11_MODULE(_core, m) {
                 cfg.max_ops = max_ops;
                 cfg.gap_after = gap_after;
                 cfg.gap_scale = gap_scale;
+                cfg.gap_freeze_weight = gap_freeze_weight;
+                cfg.gap_sample = gap_sample;
                 int64_t i = 0;
                 t.train(cfg, [&](const Op& op, const StepInfo& s) {
                     if (PyErr_CheckSignals() != 0) throw py::error_already_set();
@@ -90,7 +93,8 @@ PYBIND11_MODULE(_core, m) {
                 });
             },
             "vocab_size"_a, "recycle"_a = true, "min_pair_count"_a = 2, "min_recycle_gain"_a = 1,
-            "max_ops"_a = -1, "gap_after"_a = 0, "gap_scale"_a = 1.0, "callback"_a = py::none(), "callback_every"_a = 1)
+            "max_ops"_a = -1, "gap_after"_a = 0, "gap_scale"_a = 1.0, "gap_freeze_weight"_a = 0.0,
+            "gap_sample"_a = 256, "callback"_a = py::none(), "callback_every"_a = 1)
         .def("merge", &Trainer::merge)
         .def("gap_merge", &Trainer::gap_merge)
         .def("gap_count", &Trainer::gap_count)

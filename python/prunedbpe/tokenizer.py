@@ -44,6 +44,7 @@ class Tokenizer:
         gaps: bool = False,
         gap_after: float = 0.9,
         gap_scale: float = 1.0,
+        gap_freeze_weight: float = 0.0,
         min_count: int = 2,
         min_recycle_gain: int = 1,
         max_ops: Optional[int] = None,
@@ -67,6 +68,9 @@ class Tokenizer:
         gap_after:        gap merges compete only once the vocab is this full (fraction). A gap freezes
                           the unit in its hole, so gaps over single bytes early on hurt badly.
         gap_scale:        gap counts are multiplied by this when competing with pair merges.
+        gap_freeze_weight: charge gap merges for the pairs their frozen hole content can no longer
+                          merge, and credit template deletions for the pairs they release
+                          (see docs/algorithm.md). 0 = off.
         min_count:        every learned token covers at least this many occurrences when created.
         min_recycle_gain: minimum length reduction for a recycle; larger values stop training sooner.
         max_ops:          cap on the number of merge/delete ops.
@@ -106,6 +110,7 @@ class Tokenizer:
             max_ops=-1 if max_ops is None else max_ops,
             gap_after=int(gap_after * vocab_size),
             gap_scale=gap_scale,
+            gap_freeze_weight=gap_freeze_weight,
             callback=progress if verbose else None,
             callback_every=progress_every,
         )
@@ -115,7 +120,8 @@ class Tokenizer:
             print(f"\n[prunedbpe] {len(ops)} ops in {t_train:.1f}s, final vocab {trainer.live_tokens}, "
                   f"bytes/token {n_bytes / max(trainer.length, 1):.3f}", file=sys.stderr)
         meta = dict(
-            vocab_size=vocab_size, recycle=recycle, pretokenize=pretokenize, gaps=gaps, gap_after=gap_after, gap_scale=gap_scale, min_count=min_count, min_recycle_gain=min_recycle_gain,
+            vocab_size=vocab_size, recycle=recycle, pretokenize=pretokenize, gaps=gaps, gap_after=gap_after, gap_scale=gap_scale,
+            gap_freeze_weight=gap_freeze_weight, min_count=min_count, min_recycle_gain=min_recycle_gain,
             max_ops=max_ops, max_bytes=max_bytes, chunk_bytes=chunk_bytes, seed=seed,
             train_bytes=n_bytes, train_tokens=trainer.length, train_seconds=round(t_train + t_init, 3),
         )

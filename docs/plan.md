@@ -56,10 +56,26 @@ gap tokens deleted again). It cannot repair gaps from the start: byte-level temp
 counts, and the score of a deletion does not see what it unlocks. Released hole content can
 merge again, but those pairs have count 0 at decision time.
 
+Freeze cost / unlock gain (done; `gap_freeze_weight`, see algorithm.md). Held-out bytes/token,
+higher = better, vocab 4096, all with recycling:
+
+| | code | prose |
+|---|---|---|
+| recycling, no gaps | 4.593 | 3.882 |
+| gaps from the start | 2.698 | 3.138 |
+| gaps from the start, freeze=1 | 4.676 | 3.887 |
+| gaps from the start, freeze=2 | 4.659–4.690 | |
+| gaps after 50%, freeze=1 | 4.673 | |
+| gaps after 90% (default) | 4.666 | 3.887 |
+| gaps after 90%, freeze=1 | 4.666 | 3.888 |
+
+The freeze cost fixes gaps from the start without the `gap_after` heuristic, but it does not
+beat that heuristic. Differences of ±0.2% are noise from sampling and cache staleness. Cost:
+churn (~1,400–2,000 gap ops, most of them deleted again), and training time ×2–3 on code. So
+the option is off by default. Possible follow-ups: score unlock gains by the merges' value
+rather than one token per occurrence, and update the estimates incrementally.
+
 Next for gaps:
-- Freeze cost / unlock gain (point 2): the same quantity in both directions. Charge a gap merge
-  for the merges its frozen middle unit loses, and credit a template deletion with the pairs its
-  released units would form.
 - Holes longer than one unit (would need a closing marker, which costs a token).
 
 Original design notes:
@@ -85,10 +101,8 @@ learned on code; training throughput; optionally LM perplexity per byte.
 
 ## Ideas queue (from discussion, not started)
 
-Order: ~~3 (pretokenization)~~ done → ~~1 (gaps + recycling)~~ done → 2 (gap freeze cost) → document frequency → count tokens.
+Order: ~~3 (pretokenization)~~ done → ~~1 (gaps + recycling)~~ done → ~~2 (gap freeze cost)~~ done → document frequency → count tokens.
 
-- **Gap freeze cost.** Charge a gap merge for the merges its frozen middle unit loses, e.g.
-  from the counts of the pairs `(a, x)` / `(x, b)` it removes.
 - **Document frequency instead of raw count.** One long text repeated inside a single document
   (the "bee movie" problem) can reach any count threshold. Requiring a token to occur in
   >= m documents/chunks targets generalization directly. Under a two-part code (dictionary +

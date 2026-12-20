@@ -83,6 +83,7 @@ tok_t Trainer::new_token(tok_t a, tok_t b, bool gap) {
     arity_.push_back(gap ? 1 : arity_[a] + arity_[b]);
     is_gap_.push_back(gap);
     hole_count_.push_back(0);
+    if (gap) gap_tokens_.push_back(z);
     if (gap)
         flat_.push_back({a, kHole, b});
     else
@@ -585,6 +586,87 @@ bool Trainer::top_extension(tok_t& k, cnt_t& net, uint64_t& key) {
 }
 
 // ---------------------------------------------------------------------------------------
+// freeze cost / unlock gain (gap tokens)
+// ---------------------------------------------------------------------------------------
+
+// Estimated count of the last merge that will still be made: the R-th largest pair count,
+// R = free vocab slots (at least 1). Recomputed every 64 ops.
+cnt_t Trainer::cut_count(const TrainConfig& cfg) {
+    if (cut_stamp_ != size_t(-1) && ops_.size() - cut_stamp_ < 1024) return cut_count_;
+    cut_stamp_ = ops_.size();
+    const size_t R = size_t(std::max(1, cfg.vocab_size - live_));
+    std::vector<cnt_t> cs;
+    cs.reserve(pairs_.size());
+    for (const auto& [k, info] : pairs_)
+        if (!is_gap_key(k) && info.count >= cfg.min_pair_count) cs.push_back(info.count);
+    if (cs.size() < R) {
+        cut_count_ = cfg.min_pair_count;
+    } else {
+        std::nth_element(cs.begin(), cs.begin() + (R - 1), cs.end(), std::greater<cnt_t>());
+        cut_count_ = std::max(cs[R - 1], cfg.min_pair_count);
+    }
+    return cut_count_;
+}
+
+// Would the pair (a, b) still be merged (count + extra >= cut)?
+bool Trainer::blocks(tok_t a, tok_t b, cnt_t cut, cnt_t extra) const {
+    return pair_ok(a, b) && count_of(pair_key(a, b)) + extra >= cut;
+}
+
+// Mean number of mergeable pairs a gap merge would freeze per occurrence (0..2), from a sample.
+double Trainer::freeze_penalty(uint64_t key, cnt_t cut, int sample) {
+    auto it = pairs_.find(key);
+    if (it == pairs_.end() || it->second.pos.empty()) return 0.0;
+    const auto& pos = it->second.pos;
+    const tok_t a = key_first(key), b = key_second(key);
+    const size_t n = pos.size(), start = size_t(sample_seed_++ % n);
+    const size_t step = std::max<size_t>(1, n / size_t(4 * sample));
+    int valid = 0, hits = 0;
+    for (size_t i = 0, j = start; i < n && valid < sample; i += step, j = (j + step) % n) {
+        const slot_t p = pos[j];
+        if (sym_[p] != a) continue;
+        const slot_t q = nxt_[p];
+        if (q < 0 || nxt_[q] < 0 || sym_[nxt_[q]] != b) continue;
+        ++valid;
+        hits += blocks(a, sym_[q], cut, 0) + blocks(sym_[q], b, cut, 0);
+    }
+    return valid ? double(hits) / valid : 0.0;
+}
+
+// Estimated number of merges (tokens) unlocked by deleting gap token g: its occurrences release
+// their hole content x, forming (l, x) and (x, r) with the parts around the hole. Those pairs get
+// all released occurrences at once, so their counts are extrapolated from the sample.
+double Trainer::unlock_gain(tok_t g, cnt_t cut, int sample) {
+    const auto& fk = flat_[g];
+    size_t h = 0;
+    while (h < fk.size() && fk[h] != kHole) ++h;
+    if (h == 0 || h + 1 >= fk.size()) return 0.0;
+    const tok_t l = fk[h - 1], r = fk[h + 1];
+    const auto& pos = tokpos_[g];
+    const size_t n = pos.size();
+    if (n == 0) return 0.0;
+    const size_t start = size_t(sample_seed_++ % n);
+    const size_t step = std::max<size_t>(1, n / size_t(4 * sample));
+    std::vector<tok_t> xs;
+    for (size_t i = 0, j = start; i < n && int(xs.size()) < sample; i += step, j = (j + step) % n) {
+        const slot_t p = pos[j];
+        if (sym_[p] == g && child_[p] >= 0) xs.push_back(sym_[child_[p]]);
+    }
+    if (xs.empty()) return 0.0;
+    std::sort(xs.begin(), xs.end());
+    const double scale = double(tcount_[g]) / double(xs.size());
+    double gain = 0;
+    for (size_t i = 0; i < xs.size();) {
+        size_t j = i;
+        while (j < xs.size() && xs[j] == xs[i]) ++j;
+        const cnt_t share = cnt_t(double(j - i) * scale);  // released occurrences with this x
+        gain += double(share) * (blocks(l, xs[i], cut, share) + blocks(xs[i], r, cut, share));
+        i = j;
+    }
+    return gain;
+}
+
+// ---------------------------------------------------------------------------------------
 // training loop
 // ---------------------------------------------------------------------------------------
 
@@ -627,13 +709,35 @@ void Trainer::train(const TrainConfig& cfg, const std::function<void(const Op&, 
             best_value = g1;
             best_pair = p1;
         }
-        uint64_t gk;
-        cnt_t gg;
-        if (gaps_ && !full && live_ >= cfg.gap_after && heap_top(gheap_, gk, gg) && gg >= cfg.min_pair_count &&
-            (kind == NONE || double(gg) * cfg.gap_scale > double(best_value))) {
-            kind = NEW;
-            best_value = gg;
-            best_pair = gk;
+        if (gaps_ && !full && live_ >= cfg.gap_after) {
+            // The raw count is an upper bound of a gap's value, so only the top few gap
+            // candidates can win, and only if their raw count beats the best option so far.
+            const int kTop = cfg.gap_freeze_weight > 0 ? 4 : 1;
+            HeapEntry taken[4];
+            int nt = 0;
+            uint64_t gk;
+            cnt_t gg;
+            while (nt < kTop && heap_top(gheap_, gk, gg)) {
+                taken[nt++] = gheap_.top();
+                gheap_.pop();
+                if (gg < cfg.min_pair_count) break;
+                double v = double(gg) * cfg.gap_scale;
+                if (kind != NONE && v <= double(best_value)) break;
+                if (cfg.gap_freeze_weight > 0) {
+                    auto& [pen, stamp] = freeze_cache_[gk];  // slowly changing: refresh every 32 ops
+                    if (stamp == 0 || ops_.size() + 1 - stamp >= 32) {
+                        pen = freeze_penalty(gk, cut_count(cfg), cfg.gap_sample);
+                        stamp = ops_.size() + 1;
+                    }
+                    v -= cfg.gap_freeze_weight * double(gg) * pen;
+                }
+                if (v > double(kind == NONE ? 0 : best_value)) {
+                    kind = NEW;
+                    best_value = cnt_t(v);
+                    best_pair = gk;
+                }
+            }
+            for (int i = 0; i < nt; ++i) gheap_.push(taken[i]);
         }
         if (cfg.recycle && live_ > kNumBytes) {
             auto consider = [&](tok_t k, uint64_t P, cnt_t net) {
@@ -662,6 +766,28 @@ void Trainer::train(const TrainConfig& cfg, const std::function<void(const Op&, 
             cnt_t net;
             uint64_t P;
             if (top_extension(k, net, P)) consider(k, P, net);
+            // Gap templates: deleting one also unlocks the merges of the units it releases.
+            if (gaps_ && cfg.gap_freeze_weight > 0 && !gap_tokens_.empty()) {
+                const cnt_t cut = cut_count(cfg);
+                size_t w = 0;
+                for (tok_t t : gap_tokens_) {
+                    if (!alive_[t]) continue;
+                    gap_tokens_[w++] = t;
+                    if (hole_count_[t] > 0) continue;
+                    // Unlock gains change slowly: cached per template, refreshed every 32 ops.
+                    auto& [gain, stamp] = unlock_cache_[t];
+                    if (stamp == 0 || ops_.size() + 1 - stamp >= 32) {
+                        gain = unlock_gain(t, cut, cfg.gap_sample);
+                        stamp = ops_.size() + 1;  // +1: 0 means "never computed"
+                    }
+                    const double unlock = cfg.gap_freeze_weight * gain;
+                    if (!involves(p1, t))
+                        consider(t, p1, net_gain(t, p1, g1) + cnt_t(unlock));
+                    else if (g2 > 0 && !involves(p2, t))
+                        consider(t, p2, net_gain(t, p2, g2) + cnt_t(unlock));
+                }
+                gap_tokens_.resize(w);
+            }
         }
         if (kind == NONE) break;
 

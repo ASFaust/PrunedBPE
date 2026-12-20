@@ -28,6 +28,7 @@ def main():
                     help="fractions of the vocab after which gaps may compete")
     ap.add_argument("--gap-scale", type=float, nargs="+", default=[1.0])
     ap.add_argument("--recycle", type=int, nargs="+", default=[0, 1], help="gap runs without/with recycling")
+    ap.add_argument("--freeze", type=float, nargs="+", default=[0.0], help="gap_freeze_weight values")
     args = ap.parse_args()
 
     train = (DATA / f"{args.corpus}_train.txt").read_bytes()
@@ -39,8 +40,11 @@ def main():
     for rec in args.recycle:
         for fa in args.gap_after:
             for sc in args.gap_scale:
-                configs.append((f"gaps after={fa:g} scale={sc:g}" + (" +recycle" if rec else ""),
-                                dict(recycle=bool(rec), gaps=True, gap_after=fa, gap_scale=sc)))
+                for fw in args.freeze:
+                    name = f"gaps after={fa:g}" + (f" scale={sc:g}" if sc != 1 else "") + \
+                        (f" freeze={fw:g}" if fw else "") + (" +recycle" if rec else "")
+                    configs.append((name, dict(recycle=bool(rec), gaps=True, gap_after=fa, gap_scale=sc,
+                                               gap_freeze_weight=fw)))
     res = {}
     for name, kw in configs:
         t0 = time.perf_counter()
@@ -52,7 +56,7 @@ def main():
         n_gap = sum(op[0] == 2 for op in tok.ops)
         n_del_t = sum(op[0] == 1 and op[1] in gap_ids(tok) for op in tok.ops)
         live_t = sum(tok.is_template(i) for i in range(tok.vocab_size))
-        print(f"{name:36s} gap ops {n_gap:4d}, gap tokens deleted {n_del_t:4d}, final templates {live_t:4d} |", end=" ")
+        print(f"{name:40s} gap ops {n_gap:4d}, gap tokens deleted {n_del_t:4d}, final templates {live_t:4d} |", end=" ")
         print(f"val bytes/token {len(val) / len(ids):.3f} (higher = better)  train {secs:.1f}s", flush=True)
 
     best = max((n for n in res if n.startswith("gaps")), key=lambda n: res[n]["val_bpt"])

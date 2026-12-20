@@ -36,6 +36,12 @@ struct TrainConfig {
     // tokens) and their counts discounted (gap_scale) when competing with pair merges.
     int gap_after = 0;
     double gap_scale = 1.0;
+    // Freeze cost / unlock gain (0 = off). A gap merge a x b -> G(x) blocks the pairs (a, x) and
+    // (x, b); deleting G releases them. Each such pair whose count is at least the estimated
+    // final merge count (the R-th largest pair count, R = free vocab slots) is valued at one
+    // token per occurrence, times this weight. Estimated from up to gap_sample occurrences.
+    double gap_freeze_weight = 0.0;
+    int gap_sample = 256;
 };
 
 struct StepInfo {
@@ -109,6 +115,12 @@ private:
     std::vector<cnt_t> hole_count_;            // weighted occurrences sitting in a hole (not deletable)
     std::vector<std::vector<tok_t>> livepar_;  // live tokens whose flat_ contains this token (lazy)
     std::vector<std::vector<slot_t>> tokpos_;  // slots holding this token (lazy), non-byte tokens only
+    std::vector<tok_t> gap_tokens_;            // tokens created by GAP ops (some may be dead)
+    cnt_t cut_count_ = 0;                      // estimated count of the last merge to be made
+    size_t cut_stamp_ = size_t(-1);            // ops_.size() when cut_count_ was computed
+    uint64_t sample_seed_ = 0;
+    std::unordered_map<tok_t, std::pair<double, size_t>> unlock_cache_;  // token -> (gain, ops_.size())
+    std::unordered_map<uint64_t, std::pair<double, size_t>> freeze_cache_;  // gap key -> (penalty, ops_.size())
     std::vector<uint32_t> tokmark_;
     uint32_t tok_epoch_ = 0;
     int live_ = kNumBytes;
@@ -165,6 +177,10 @@ private:
     bool cheapest_tokens(tok_t out[2], int& n);
     bool top_extension(tok_t& k, cnt_t& net, uint64_t& key);
     void record(const Op& op);
+    cnt_t cut_count(const TrainConfig& cfg);
+    bool blocks(tok_t a, tok_t b, cnt_t cut, cnt_t extra) const;
+    double freeze_penalty(uint64_t key, cnt_t cut, int sample);
+    double unlock_gain(tok_t g, cnt_t cut, int sample);
 };
 
 }  // namespace pbpe

@@ -85,7 +85,9 @@ delete templates again, which releases their hole content. Held-out code, vocab 
 bytes/token (higher = better): plain 4.470, recycling 4.593, **gaps + recycling 4.666 (+4.4%)**.
 Prose is unchanged by gaps. Gaps compete only once the vocab is 90% full (`gap_after`); allowed
 from the start they make compression much worse (see
-[docs/algorithm.md](docs/algorithm.md#gap-tokens-experimental)).
+[docs/algorithm.md](docs/algorithm.md#gap-tokens-experimental)). `gap_freeze_weight=1` instead
+charges each gap for the merges it blocks: gaps from the start then reach the same 4.67, without
+the threshold (2–3× slower training, so off by default).
 `tok.show(id)` prints a token with `␣` for the hole; `tok.is_template(id)` tells them apart.
 
 ## How it works

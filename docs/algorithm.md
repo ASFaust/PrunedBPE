@@ -117,6 +117,26 @@ Gaps allowed from the start pick byte-level patterns (` ␣ ` inside indentation
 make held-out compression of code 42% *worse*. Letting gaps compete only once the vocab is 90%
 full (the default) turns this into a gain, because units are then mostly words and identifiers.
 
+**Freeze cost / unlock gain (`gap_freeze_weight`).** The principled alternative to `gap_after`.
+Call a pair *mergeable* if its count is at least the cut: the estimated count of the last merge
+that will still be made (the R-th largest pair count, R = free vocab slots; recomputed every 1024
+ops). Then:
+
+* A gap merge `a x b → G(x)` freezes `x`. For each occurrence, the mergeable pairs among `(a, x)`
+  and `(x, b)` are lost. The value of the gap is reduced by `weight × count × mean lost pairs`,
+  estimated from up to `gap_sample` occurrences. The raw count stays an upper bound, so only the
+  top 4 gap candidates are scored.
+* Deleting a template releases its hole contents. Each released `x` forms `(l, x)` and `(x, r)`
+  with the template's parts around the hole. These pairs receive all released occurrences at
+  once, so their counts are taken as current count plus the released share. The mergeable ones
+  are credited as `weight × occurrences` on top of the deletion's net gain. Every live template
+  is a recycling candidate.
+* Both estimates are cached and refreshed every 32 ops. They change slowly, and recomputing
+  them every step dominated training time.
+
+These are estimates: they change which ops are chosen, but every op's effect on the sequence is
+still exact (and verified in the tests).
+
 ## File format
 
 JSON: `{"format": "prunedbpe", "version": 1, "meta": {...}, "ops": [[a, b], [k], [a, b, "gap"], ...]}`,
