@@ -15,6 +15,8 @@ Two questions are kept apart:
 1. **What actions are allowed?** The rule types and the action set (sections 1–2).
 2. **What does an action cost?** An exact immediate cost plus estimated future-cost terms
    (section 3). The estimates are the research and tuning surface.
+3. **Which actions are looked at?** Bounds that cut the ~V³ actions down to a handful per step
+   (section 4); a second place where the policy approximates.
 
 How the C++ engine computes these numbers incrementally is in [algorithm.md](algorithm.md).
 
@@ -56,7 +58,7 @@ boundary, so words stay intact. Rules with arguments may span words: their job i
 | cost `c(s, a)` | change in encoded length `L(s') − L(s)`, in tokens (negative = shorter) |
 | episode | from the byte parse until no action has negative estimated cost (or an op limit) |
 | objective | minimal final length of the training corpus, as a proxy for held-out length |
-| policy | least estimated cost: `a* = argmin_a Q̂(s, a)` |
+| policy | least estimated cost over the candidates that survive filtering: `a* = argmin_{a ∈ C(s)} Q̂(s, a)`, `C(s) ⊆ A(s)` (section 4) |
 
 The optimal policy would minimize `Q(s, a) = c(s, a) + V(s')`, where `V(s')` is the best
 achievable further change in length from the next state. Computing `V` is a tree search over
@@ -125,7 +127,55 @@ are the knobs; a new rule type is only correctly scored once all of its terms ar
 - **Parse mismatch.** Encoding replays the actions on unseen text, which may parse it
   differently than the training corpus. Not estimated yet.
 
-## 4. Lessons so far (held-out bytes/token, higher = better)
+## 4. Action space and candidate filtering
+
+The action space is large. With V live tokens and counters up to K:
+
+| action class | actions | relevant |
+|---|---|---|
+| add merge `(a, b)` | V² | pairs that occur in the parse (≤ min(V², N)) |
+| add gap `(a, _, b)` | V² | skip pairs that occur |
+| add counter `R_n` | K − 1 | all (counters are generic) |
+| remove k | V | never alone: a removal always costs tokens now, so it only pays as part of a replace |
+| replace k → r | V · (2V² + K) ≈ 2V³ | see below |
+
+The classes are operation (add / remove / replace) × type of the added rule (merge / gap /
+counter). A counter is the cheap type: K − 1 generic candidates instead of V², and a live counter
+is removable like any other token.
+
+The policy never scores all of them. It scores a small candidate set `C(s)`, chosen by bounds that
+follow from how a replace's cost decomposes:
+
+    c(s, replace k → r) = c(s, remove k) + c(s_without_k, add r)
+
+and `c(s_without_k, add r)` equals `c(s, add r)` up to two corrections: occurrences of r that
+the removal **destroys** (r contains k) and occurrences it **creates** (inlining k forms new
+adjacent pairs). The filters:
+
+1. **Adds** are never enumerated: heaps over the exactly maintained counts give the best
+   candidates in O(log). For gaps the raw count bounds Q̂ before the freeze cost, so only the
+   top few are scored with it. Counters are K − 1 numbers.
+2. **Replace, no created occurrences:** the best is (cheapest removals) × (best adds not
+   containing k): a min-heap of removal costs and the top two adds.
+3. **Bound on k:** an add saves at most g1 (the best add's gain), so a replace can only win if
+   the removal costs less than g2 while the vocab grows (it must beat "add P1 now"), or less than
+   g1 − min_gain when the vocab is full. Every token above that bound is out; usually almost all
+   of them, because frequently used tokens are expensive to remove.
+4. **Replace with created occurrences:** the main case is an **extension**: k merges with a
+   frequent neighbour into r and its remaining occurrences are inlined (`th` → `the`). Covered
+   by per-token heaps over left and right neighbours and a heap over each token's best
+   extension. Other created occurrences are not searched.
+
+So each step scores roughly 5–10 actions with Q̂, and all structures are updated incrementally
+where the parse changes. The reference implementation uses the same filters (the cheapest two
+removals) but computes their Q̂ by exact simulation.
+
+**Filtering is part of the approximation**, next to Q̂: the policy can only pick what `C(s)`
+contains. Today's known blind spot is replaces whose benefit comes from created occurrences
+other than extensions. A filter is sound only if it is backed by a bound on Q̂ (filters 1–3); a
+filter without one (4) is a heuristic like a future-cost term and should be stated as such.
+
+## 5. Lessons so far (held-out bytes/token, higher = better)
 
 - Merges + recycling (remove/replace) beat plain BPE everywhere: [plan.md](plan.md).
 - Gaps without the freeze cost hurt badly (code −42%); with a crude delay (`gap_after`) or with
