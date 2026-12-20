@@ -11,8 +11,10 @@ namespace pbpe {
 // ---------------------------------------------------------------------------------------
 
 Trainer::Trainer(const std::vector<std::string>& docs, const std::vector<int64_t>& weights, bool gaps,
-                 int space_prefix)
+                 int space_prefix, const std::string& ban_start, const std::string& ban_end)
     : gaps_(gaps), space_prefix_(space_prefix) {
+    for (unsigned char c : ban_start) ban_start_[c] = 1, edge_bans_ = true;
+    for (unsigned char c : ban_end) ban_end_[c] = 1, edge_bans_ = true;
     PBPE_CHECK(weights.empty() || weights.size() == docs.size(), "weights must match docs");
     size_t total = 0;
     for (const auto& d : docs) {
@@ -37,6 +39,9 @@ Trainer::Trainer(const std::vector<std::string>& docs, const std::vector<int64_t
         ends_space_.push_back(t == ' ');
         all_space_.push_back(t == ' ');
         word_end_.push_back(is_word_byte(t));
+        first_byte_.push_back(uint8_t(t));
+        last_byte_.push_back(uint8_t(t));
+        uniform_.push_back(1);
         arity_.push_back(0);
         is_gap_.push_back(0);
         hole_count_.push_back(0);
@@ -87,6 +92,9 @@ tok_t Trainer::new_token(tok_t a, tok_t b, bool gap) {
     ends_space_.push_back(ends_space_[b]);
     all_space_.push_back(!gap && all_space_[a] && all_space_[b]);
     word_end_.push_back(all_space_[b] ? word_end_[a] : word_end_[b]);
+    first_byte_.push_back(first_byte_[a]);
+    last_byte_.push_back(last_byte_[b]);
+    uniform_.push_back(!gap && uniform_[a] && uniform_[b] && first_byte_[a] == first_byte_[b]);
     arity_.push_back(gap ? 1 : arity_[a] + arity_[b]);
     is_gap_.push_back(gap);
     hole_count_.push_back(0);

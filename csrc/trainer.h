@@ -63,7 +63,10 @@ public:
     // instead of a mix of both; a constraint on the merge actions, like word boundaries but
     // far weaker (tokens still cross words: " of the").
     explicit Trainer(const std::vector<std::string>& docs, const std::vector<int64_t>& weights = {},
-                     bool gaps = false, int space_prefix = 0);
+                     bool gaps = false, int space_prefix = 0, const std::string& ban_start = "",
+                     const std::string& ban_end = "");
+    // ban_start / ban_end: bytes that no token longer than one byte may start / end with, except
+    // a run of that byte alone. (space_prefix = 1 is ban_end = " ".)
     // space_prefix = 2: only after a word (letter, digit, _, non-ASCII): "word " is forbidden,
     // ", " and "\n    " are not.
 
@@ -138,6 +141,9 @@ private:
     int live_ = kNumBytes;
     bool gaps_ = false;
     int space_prefix_ = 0;
+    bool edge_bans_ = false;
+    uint8_t ban_start_[256] = {}, ban_end_[256] = {};
+    std::vector<uint8_t> first_byte_, last_byte_, uniform_;  // token -> first / last byte, one byte repeated
     // token -> its bytes end in a space / are all spaces / its last non-space byte is a word byte
     std::vector<uint8_t> ends_space_, all_space_, word_end_;
     cnt_t min_pair_count_ = 2;  // threshold the extension heap was built with
@@ -172,6 +178,9 @@ private:
     bool pair_ok(tok_t a, tok_t b) const {
         if (space_prefix_ && ends_space_[b] && !(all_space_[a] && all_space_[b]) &&
             (space_prefix_ == 1 || (all_space_[b] ? word_end_[a] : word_end_[b])))
+            return false;
+        if (edge_bans_ && !(uniform_[a] && uniform_[b] && first_byte_[a] == first_byte_[b]) &&
+            (ban_start_[first_byte_[a]] || ban_end_[last_byte_[b]]))
             return false;
         return arity_[a] + arity_[b] <= 1;
     }

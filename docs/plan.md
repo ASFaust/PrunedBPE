@@ -313,11 +313,38 @@ Held-out bytes/token, **higher = better**, 32 MB, mean of 2 samples (the samples
   shrinks to 0.8–1.6%, but it remains a loss. So it is a per-corpus option, off by default.
 - Top-down pruning (unigram) is behind everywhere except the smallest prose vocabulary: not
   the missing lever.
-- In framework terms the rule is a constraint on the merge actions, hand-made like word
-  boundaries though far weaker. What it fixes is a real defect of the policy (duplicate
-  conventions cost slots, and the count of a pair does not see that), so the open question is
-  whether a Q̂ term can price that instead of a rule forbidding it, which might then also help
-  on code.
+- The policy does **not** mix conventions (first reading, wrong): unconstrained, 10656 of
+  16384 prose tokens end in a space and 22 start with one. Greedy merging always attaches the
+  space to the end of words (`e`+space is the most frequent pair). The two conventions differ
+  in value, by corpus (8 MB, vocab 16384, recycle + refine): space never starts a token +0.5%
+  prose / −1.0% code; space never ends a token +2.65% / −4.9%.
+
+### Result: the convention chosen by rollout (user: price it, don't forbid it)
+
+A local Q̂ term cannot see the convention: it is fixed by the first merges and pays off
+thousands of merges later. A position-consistency term (value of a merge discounted by how
+much its edge bytes sit at the other token edge elsewhere) changed nothing (±0.3% at weights
+0.1–1) and was removed. What works is estimating the value of the constraint by rollout
+(`experiments/convention/search.py`): for the 8 most frequent bytes, train plain BPE on a 2 MB
+sample with and without "byte c may not end / start a token" (`ban_end` / `ban_start`, general
+form of `space_prefix`), score on other training text, keep the best if it gains ≥ 0.3%,
+repeat. Then one normal training with the chosen bans. 32 MB, recycle + refine, held-out
+bytes/token (**higher = better**), 2 samples; raw: `bench/results/convention/`.
+
+| | prose 4096 | 16384 | 32768 | pycode 4096 | 16384 | 32768 |
+|---|---|---|---|---|---|---|
+| free | 3.984 | 5.439 | 6.175 | 3.977 | 5.302 | 5.946 |
+| bans chosen by rollout | 4.117 (+3.3%) | 5.582 (+2.6%) | 6.312 (+2.2%) | 3.977 (0) | 5.305 (+0.1%) | 5.948 (0) |
+| search time (training time) | 20 s (20 s) | 25 s (28 s) | 32 s (33 s) | 10 s (17 s) | 20 s (23 s) | 25 s (28 s) |
+
+Prose: "space never ends a token" chosen in 6 of 6 runs, the full gain of the hand-made rule.
+Code: nothing chosen in 4 of 6 runs, `ban_end "i"` in 2 (+0.1%, noise level), so no loss. The
+search works on a fixed-size sample, so its time does not grow with the corpus.
+
+Open: this is a search over constraints before training, not a term of the per-step Q̂ (the
+framework says no side passes). It is a rollout estimate of a long-horizon decision; whether
+it becomes part of `Tokenizer.train` is undecided. Only single bytes at token edges are
+candidates so far.
 
 ### Direction (agreed 2026-12-20)
 

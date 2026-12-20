@@ -48,6 +48,8 @@ class Tokenizer:
         refine: bool = False,
         refine_trials: int = 0,
         space_prefix: Union[bool, str] = False,
+        ban_start: bytes = b"",
+        ban_end: bytes = b"",
         min_count: int = 2,
         min_recycle_gain: int = 1,
         max_ops: Optional[int] = None,
@@ -113,7 +115,8 @@ class Tokenizer:
         if space_prefix not in (False, True, "word"):
             raise ValueError('space_prefix must be False, True or "word"')
         sp_mode = 2 if space_prefix == "word" else int(space_prefix)
-        trainer = _core.Trainer(docs, weights, gaps=gaps, space_prefix=sp_mode)
+        trainer = _core.Trainer(docs, weights, gaps=gaps, space_prefix=sp_mode, ban_start=ban_start,
+                                ban_end=ban_end)
         t_init = time.perf_counter() - t0
         if verbose:
             what = f"{len(docs)} unique words" if pretokenize else f"{len(docs)} docs"
@@ -145,7 +148,8 @@ class Tokenizer:
         if refine:
             refiner = _core.Refiner(docs, ops)
             refiner.run(min_pair_count=min_count, min_gain=min_recycle_gain, threads=threads,
-                        trials=refine_trials, space_prefix=sp_mode)
+                        trials=refine_trials, space_prefix=sp_mode,
+                        ban_start=ban_start, ban_end=ban_end)
             ops, train_tokens, refined = refiner.ops(), refiner.length, refiner.stats()
             refined["seconds"] = round(time.perf_counter() - t0 - t_init - t_train, 3)
             if verbose:

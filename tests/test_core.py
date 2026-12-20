@@ -392,3 +392,18 @@ def test_space_prefix(kw):
     free = Tokenizer.train([text], 256 + 250, **kw)
     assert any(v.endswith(b" ") and v.strip(b" ") for v in
                [v if isinstance(v, bytes) else v[0] + v[1] for v in free.vocab()][256:])
+
+
+def test_edge_bans():
+    """ban_start / ban_end: no longer token starts / ends with the byte, except runs of it."""
+    rng = random.Random(3)
+    words = ["".join(rng.choice("abcdest") for _ in range(rng.randrange(2, 6))) for _ in range(80)]
+    text = " ".join(rng.choices(words, [1 / (i + 1) for i in range(80)], k=5000)).encode()
+    for kw in (dict(recycle=False), dict(recycle=True, refine=True)):
+        tok = Tokenizer.train([text], 256 + 200, ban_end=b" s", ban_start=b"t", **kw)
+        long = [v for v in tok.vocab()[256:] if len(set(v)) > 1]
+        assert long and not [v for v in long if v[-1:] in (b" ", b"s") or v[:1] == b"t"]
+        assert tok.decode_bytes(tok.encode(text)) == text
+    strict = Tokenizer.train([text], 256 + 200, space_prefix=True, recycle=False)
+    same = Tokenizer.train([text], 256 + 200, ban_end=b" ", recycle=False)
+    assert strict.vocab() == same.vocab()

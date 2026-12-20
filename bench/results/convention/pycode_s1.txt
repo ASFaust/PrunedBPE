@@ -1,0 +1,15 @@
+# vocab 4096: rollouts on 2 MB with vocab 1216
+# rollout baseline 2.8128
+#   end b'i' +0.04%, end b's' -0.22%, start b't' -0.25%, end b'o' -0.35%, end b'a' -0.36%, start b'e' -0.40%
+{"corpus": "pycode", "mb": 32, "seed": 1, "vocab": 4096, "method": "free", "ban_start": "", "ban_end": "", "val": 3.9846, "train_s": 17.7, "search_s": 0}
+{"corpus": "pycode", "mb": 32, "seed": 1, "vocab": 4096, "method": "rollout bans", "ban_start": "", "ban_end": "", "val": 3.9846, "train_s": 17.4, "search_s": 10.1}
+# vocab 16384: rollouts on 2 MB with vocab 4288
+# rollout baseline 3.8080
+#   end b's' +0.03%, end b'i' -0.04%, end b'a' -0.08%, end b'o' -0.53%, end b'r' -0.71%, start b'e' -0.76%
+{"corpus": "pycode", "mb": 32, "seed": 1, "vocab": 16384, "method": "free", "ban_start": "", "ban_end": "", "val": 5.314, "train_s": 23.7, "search_s": 0}
+{"corpus": "pycode", "mb": 32, "seed": 1, "vocab": 16384, "method": "rollout bans", "ban_start": "", "ban_end": "", "val": 5.314, "train_s": 24.4, "search_s": 15.6}
+# vocab 32768: rollouts on 2 MB with vocab 8384
+# rollout baseline 4.3469
+#   end b's' -0.06%, end b'i' -0.15%, end b'a' -0.37%, end b'o' -0.57%, start b' ' -0.70%, end b't' -0.83%
+{"corpus": "pycode", "mb": 32, "seed": 1, "vocab": 32768, "method": "free", "ban_start": "", "ban_end": "", "val": 5.9529, "train_s": 29.0, "search_s": 0}
+{"corpus": "pycode", "mb": 32, "seed": 1, "vocab": 32768, "method": "rollout bans", "ban_start": "", "ban_end": "", "val": 5.9529, "train_s": 28.6, "search_s": 18.9}

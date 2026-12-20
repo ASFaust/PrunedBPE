@@ -1,0 +1,21 @@
+# vocab 4096: rollouts on 2 MB with vocab 1216
+# rollout baseline 2.7855
+#   end b' ' +1.60%, end b'i' +0.05%, start b' ' +0.05%, end b't' -0.11%, end b'a' -0.11%, start b'n' -0.25%
+# chose ban_end b' ': 2.8301
+#   start b'r' +0.11%, start b'n' +0.05%, end b'i' -0.04%, start b't' -0.24%, start b'o' -0.76%, end b'a' -0.77%
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 4096, "method": "free", "ban_start": "", "ban_end": "", "val": 3.9892, "train_s": 21.1, "search_s": 0}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 4096, "method": "rollout bans", "ban_start": "", "ban_end": " ", "val": 4.1217, "train_s": 19.8, "search_s": 21.0}
+# vocab 16384: rollouts on 2 MB with vocab 4288
+# rollout baseline 3.8283
+#   end b' ' +2.67%, end b'i' +0.12%, start b' ' +0.00%, end b'a' -0.03%, end b't' -0.12%, end b'e' -0.31%
+# chose ban_end b' ': 3.9307
+#   end b'i' -0.07%, end b'a' -1.03%, end b'o' -1.49%, end b't' -2.66%, end b'e' -4.68%
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 16384, "method": "free", "ban_start": "", "ban_end": "", "val": 5.4463, "train_s": 28.1, "search_s": 0}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 16384, "method": "rollout bans", "ban_start": "", "ban_end": " ", "val": 5.5973, "train_s": 28.7, "search_s": 25.7}
+# vocab 32768: rollouts on 2 MB with vocab 8384
+# rollout baseline 4.4471
+#   end b' ' +2.81%, end b't' +0.13%, start b' ' +0.13%, end b'i' -0.07%, end b'a' -0.11%, end b'e' -0.21%
+# chose ban_end b' ': 4.5720
+#   end b'i' +0.03%, end b'a' -1.22%, end b't' -2.87%, end b'r' -2.92%, end b'e' -5.38%
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "free", "ban_start": "", "ban_end": "", "val": 6.1917, "train_s": 33.4, "search_s": 0}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "rollout bans", "ban_start": "", "ban_end": " ", "val": 6.3275, "train_s": 33.3, "search_s": 32.7}

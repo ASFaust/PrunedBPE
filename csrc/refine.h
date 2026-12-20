@@ -46,6 +46,7 @@ struct RefineConfig {
     bool exact_removal = true;
     // No new token may end in a space, except a run of spaces (see Trainer).
     int space_prefix = 0;  // 1: always, 2: only after a word
+    std::string ban_start, ban_end;  // bytes no new token may start / end with (see Trainer)
 };
 
 struct RefineStats {
@@ -104,6 +105,7 @@ private:
     std::priority_queue<std::pair<cnt_t, uint64_t>> heap_;  // lazy max-heap over pairs_
     cnt_t min_pair_count_ = 2;
     int space_prefix_ = 0;
+    uint8_t ban_start_[256] = {}, ban_end_[256] = {};
     std::array<int64_t, 256> hist_{};  // byte histogram of the corpus (string search)
     bool parsed_ = false;
 

@@ -312,6 +312,10 @@ bool Refiner::best_pair(tok_t banned, tok_t& a, tok_t& b, cnt_t& c) {
             const std::string ab = str_[a] + str_[b];
             forbidden = is_word_byte(uint8_t(ab[ab.find_last_not_of(' ')]));
         }
+        if (!forbidden && (ban_start_[uint8_t(str_[a][0])] || ban_end_[uint8_t(str_[b].back())])) {
+            const std::string ab = str_[a] + str_[b];
+            forbidden = ab.find_first_not_of(ab[0]) != std::string::npos;
+        }
         if (a == banned || b == banned || c < min_pair_count_ || forbidden) {
             skipped.push_back(heap_.top());
             heap_.pop();
@@ -387,6 +391,10 @@ void Refiner::revert(tok_t k) {
 void Refiner::run(const RefineConfig& cfg) {
     min_pair_count_ = cfg.min_pair_count;
     space_prefix_ = cfg.space_prefix;
+    std::fill(ban_start_, ban_start_ + 256, 0);
+    std::fill(ban_end_, ban_end_ + 256, 0);
+    for (unsigned char ch : cfg.ban_start) ban_start_[ch] = 1;
+    for (unsigned char ch : cfg.ban_end) ban_end_[ch] = 1;
     if (!parsed_) {
         initial_parse(cfg.threads);
         stats_.length_before = length_;

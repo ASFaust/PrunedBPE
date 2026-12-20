@@ -71,8 +71,10 @@ PYBIND11_MODULE(_core, m) {
         "docs"_a, "threads"_a = 0, "region_bytes"_a = 0);
 
     py::class_<Trainer>(m, "Trainer")
-        .def(py::init<const std::vector<std::string>&, const std::vector<int64_t>&, bool, int>(), "docs"_a,
-             "weights"_a = std::vector<int64_t>{}, "gaps"_a = false, "space_prefix"_a = 0)
+        .def(py::init<const std::vector<std::string>&, const std::vector<int64_t>&, bool, int, const std::string&,
+                      const std::string&>(), "docs"_a,
+             "weights"_a = std::vector<int64_t>{}, "gaps"_a = false, "space_prefix"_a = 0, "ban_start"_a = py::bytes(""),
+             "ban_end"_a = py::bytes(""))
         .def(
             "train",
             [](Trainer& t, int vocab_size, bool recycle, int64_t min_pair_count, int64_t min_recycle_gain,
@@ -131,7 +133,7 @@ PYBIND11_MODULE(_core, m) {
         }), "docs"_a, "ops"_a)
         .def("run", [](Refiner& r, int64_t min_pair_count, int64_t min_gain, int64_t max_replaces,
                        int candidates, int threads, int trials, bool exact_removal,
-                       int space_prefix) {
+                       int space_prefix, const std::string& ban_start, const std::string& ban_end) {
             RefineConfig cfg;
             cfg.min_pair_count = min_pair_count;
             cfg.min_gain = min_gain;
@@ -141,10 +143,13 @@ PYBIND11_MODULE(_core, m) {
             cfg.trials = trials;
             cfg.exact_removal = exact_removal;
             cfg.space_prefix = space_prefix;
+            cfg.ban_start = ban_start;
+            cfg.ban_end = ban_end;
             py::gil_scoped_release release;
             r.run(cfg);
         }, "min_pair_count"_a = 2, "min_gain"_a = 1, "max_replaces"_a = -1, "candidates"_a = 64, "threads"_a = 0,
-           "trials"_a = 0, "exact_removal"_a = true, "space_prefix"_a = 0)
+           "trials"_a = 0, "exact_removal"_a = true, "space_prefix"_a = 0,
+           "ban_start"_a = py::bytes(""), "ban_end"_a = py::bytes(""))
         .def("ops", [](const Refiner& r) { return ops_to_py(r.ops()); })
         .def_property_readonly("length", &Refiner::length)
         .def("stats", [](const Refiner& r) {
