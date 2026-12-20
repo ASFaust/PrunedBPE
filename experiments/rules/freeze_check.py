@@ -90,8 +90,8 @@ def main():
             if choice is None:
                 break
             key = choice[1][1] if choice[0] == "replace" else choice[1]
-            fork = key[0] != "merge"
-            if not fork and choice[0] == "add":
+            fork = key[0] in ("gap", "count")
+            if key[0] == "merge" and choice[0] == "add":
                 merges_seen += 1
                 fork = merges_seen % control_every == 0
             job = pool.apply_async(rollout, ((copy.deepcopy(g), docs, key, step, key[0] == "merge"),)) if fork else None

@@ -10,6 +10,10 @@ Rules (tokens) have an arity and a body of constants and parameter uses:
     merge   a b           arity 0
     gap     a x b         arity 1
     count_n x x .. x      arity 1   (n <= K)
+    ext     the body of an arity-1 rule G with a constant C appended or prepended, arity 1:
+            the merge of a unit headed by G with its neighbour C ("( x )" + ";" -> "( x );"),
+            counted per (G, C, side) over all arguments. Without it a unit with an argument is
+            a dead end: it never merges with anything.
 A parse is a list of units: an int (arity-0 token) or a tuple (head, arg) (arity-1 token).
 The token stream is the parse in prefix order; c(unit) = 1 + c(arg) tokens.
 
@@ -40,7 +44,7 @@ NB = 256
 class Grammar:
     def __init__(self, K=8, gaps=True, counters=True, recycle=True, words=False,
                  min_count=2, min_gain=1, freeze_weight=0.0, replace_tries=2, outer_weight=0.0, rcut=False,
-                 min_docs=1):
+                 min_docs=1, ext=False):
         self.K, self.gaps, self.counters, self.recycle, self.words = K, gaps, counters, recycle, words
         self.min_count, self.min_gain, self.freeze_weight, self.tries = min_count, min_gain, freeze_weight, replace_tries
         self.body = {}            # rule -> tuple of constants / PARAM
@@ -55,6 +59,8 @@ class Grammar:
         self.outer_weight, self.rcut, self.min_rem = outer_weight, rcut, None
         # Generalization: a candidate must occur in at least min_docs documents (chunks).
         self.min_docs = min_docs
+        self.extend = ext         # extension merges are candidates
+        self.ext = {}             # ext rule -> (G, C, side)
         self.banned = set()       # candidate keys the policy may not add (counterfactual rollouts)
 
     # ------------------------------------------------------------------ units
@@ -129,6 +135,13 @@ class Grammar:
             n = len(us)
             for i in range(n - 1):
                 a, b = us[i], us[i + 1]
+                if self.extend and isinstance(a, tuple) != isinstance(b, tuple):
+                    k = ("ext", a[0], b, "R") if isinstance(a, tuple) else ("ext", b[0], a, "L")
+                    if last.get(k, (-1, -1)) != (di, i):
+                        pc[k] += 1
+                        last[k] = (di, i + 1)
+                        if md:
+                            dfs[k].add(di)
                 if isinstance(a, int) and isinstance(b, int) and not (bounds and offs[i + 1] in bounds):
                     k = ("merge", a, b)
                     if last.get(k, (-1, -1)) != (di, i):  # a a a: non-overlapping
@@ -186,7 +199,7 @@ class Grammar:
         the largest count, so nothing counts as mergeable and the freeze cost vanishes.
         """
         R = max(1, self.vocab - self.live)
-        cs = sorted(pc.values(), reverse=True)
+        cs = sorted((c for k, c in pc.items() if k[0] == "merge"), reverse=True)
         cut = cs[R - 1] if len(cs) >= R else self.min_count
         if self.rcut and self.recycle and self.min_rem is not None:
             cut = min(cut, self.min_rem + self.min_gain)
@@ -209,6 +222,8 @@ class Grammar:
                 keys.add(("gap", b[0], b[2]))
             elif k == "count":
                 keys.add(("count", len(b)))
+            elif k == "ext":
+                keys.add(("ext",) + self.ext[r])
         return keys
 
     def best(self, table, n=2):
@@ -222,7 +237,12 @@ class Grammar:
         z = self.next_id
         self.next_id += 1
         kind = key[0]
-        body = (key[1], key[2]) if kind == "merge" else (key[1], PARAM, key[2]) if kind == "gap" else (PARAM,) * key[1]
+        if kind == "ext":
+            G, C, side = key[1:]
+            body = self.body[G] + (C,) if side == "R" else (C,) + self.body[G]
+            self.ext[z] = (G, C, side)
+        else:
+            body = (key[1], key[2]) if kind == "merge" else (key[1], PARAM, key[2]) if kind == "gap" else (PARAM,) * key[1]
         self.body[z], self.kind[z] = body, kind
         self.arity[z] = 0 if kind == "merge" else 1
         self.clen[z] = sum(self.clen[t] for t in body if t != PARAM)
@@ -246,6 +266,21 @@ class Grammar:
                     else:
                         o += self.ulen(us[i])
                         res.append(us[i])
+                        i += 1
+                us = res
+            elif kind == "ext":
+                G, C, side = self.ext[z]
+                res, i = [], 0
+                while i < len(us):
+                    u, v = us[i], us[i + 1] if i + 1 < len(us) else None
+                    if side == "R" and isinstance(u, tuple) and u[0] == G and v == C:
+                        res.append((z, u[1]))
+                        i += 2
+                    elif side == "L" and u == C and isinstance(v, tuple) and v[0] == G:
+                        res.append((z, v[1]))
+                        i += 2
+                    else:
+                        res.append(u)
                         i += 1
                 us = res
             elif kind == "gap":
@@ -338,6 +373,7 @@ class Grammar:
     def remove_rule(self, k):
         body = self.body.pop(k)
         self.kind.pop(k)
+        self.ext.pop(k, None)
         for r, b in self.body.items():  # k only occurs as a constant if it has arity 0
             if k in b:
                 self.body[r] = tuple(x for t in b for x in ((body if t == k else (t,))))
@@ -391,7 +427,7 @@ class Grammar:
             key = choice[1]
         z = self.new_rule(key)
         docs = self.apply_add(docs, z)
-        self.ops.append(("add", z, self.kind[z], self.body[z]))
+        self.ops.append(("add", z, self.kind[z], self.body[z], self.ext.get(z)))
         self.stats[choice[0]] += 1
         return docs, z
 
@@ -412,10 +448,10 @@ class Grammar:
         return docs
 
     def snapshot(self):
-        return (dict(self.body), dict(self.kind))
+        return (dict(self.body), dict(self.kind), dict(self.ext))
 
     def restore(self, s):
-        self.body, self.kind = dict(s[0]), dict(s[1])
+        self.body, self.kind, self.ext = dict(s[0]), dict(s[1]), dict(s[2])
 
     # ------------------------------------------------------------------ encoding
     def encode(self, data):
@@ -427,6 +463,8 @@ class Grammar:
             if op[0] == "add":
                 z, kind, body = op[1], op[2], op[3]
                 g.body[z], g.kind[z] = body, kind
+                if kind == "ext":
+                    g.ext[z] = op[4]
                 g.arity[z] = 0 if kind == "merge" else 1
                 g.clen[z] = sum(g.clen[t] for t in body if t != PARAM)
                 g.uses[z] = sum(t == PARAM for t in body)
@@ -503,7 +541,8 @@ def main():
                     default=["merge", "merge+rec", "merge+rec+gap", "merge+rec+count", "merge+rec+gap+count"],
                     help="'+'-joined: merge, rec, gap, count; nofreeze = ablation without the freeze cost; "
                          "outer = freeze cost counts the unit's outer pairs; rcut = mergeable threshold "
-                         "accounts for replaces; dfM = a candidate must occur in >= M chunks")
+                         "accounts for replaces; dfM = a candidate must occur in >= M chunks; "
+                         "ext = extension merges (unit with an argument + neighbour)")
     ap.add_argument("--freeze", type=float, default=1.0, help="freeze cost weight (1 = one token per lost merge)")
     ap.add_argument("--words", action="store_true", help="merges never cross GPT-2 word boundaries")
     ap.add_argument("--sample", type=int, default=0,
@@ -543,7 +582,8 @@ def make_grammar(f, words, freeze):
     df = [int(x[2:]) for x in f if x.startswith("df") and x[2:].isdigit()]
     return Grammar(gaps="gap" in f, counters="count" in f, recycle="rec" in f, words=words,
                    freeze_weight=0.0 if "nofreeze" in f else freeze,
-                   outer_weight=float("outer" in f), rcut="rcut" in f, min_docs=df[0] if df else 1)
+                   outer_weight=float("outer" in f), rcut="rcut" in f, min_docs=df[0] if df else 1,
+                   ext="ext" in f)
 
 
 if __name__ == "__main__":
