@@ -1,15 +1,19 @@
 # PrunedBPE: notes for Claude Code sessions
 
-Byte-level BPE whose tokens can be recycled (deleted and their slot reused when that shortens the
-encoding), plus gap (template) tokens, word pretokenization, and research prototypes of further
-rule types (counters). Revived in Dec 2026 from a 2023 prototype.
+Tokenization as an MDP: tokens are rules in Polish (prefix) notation, and training takes the
+least-estimated-cost action (add / remove / replace a token) at every step. Implemented: byte-level
+BPE whose tokens can be recycled, gap (template) tokens, word pretokenization; research
+prototypes of further rule types (counters). Revived in Dec 2026 from a 2023 prototype.
 
 ## Read first
-- `docs/framework.md`: **the agreed model**. Tokens are production rules with an arity (merge,
-  gap, counter, long gap), encodings are in prefix order, training is add / remove / replace,
-  and every decision is scored as an exact token gain plus *stated* heuristic costs. Frame new
-  features this way (rule type + candidate pattern + cost terms) before writing code; avoid
-  side passes outside the action space (that is how the structure prototype went astray).
+- `docs/framework.md`: **the agreed model**. Tokens are rules with an arity (merge, gap,
+  counter, long gap) written in **Polish notation**; learning the tokenization is an **MDP**
+  (state = rule set + parse of the corpus, actions = add / remove / replace a rule, cost =
+  change in encoded length) solved by a **least-estimated-cost policy**:
+  `Q̂(s, a) = exact immediate cost + stated estimates of future cost` (slot value, freeze cost /
+  unlock gain, generalization, ...). Frame every new feature as rule type + candidate pattern +
+  its full Q̂ terms before writing code. Compare action types only with their full Q̂ (e.g. a gap
+  without its freeze cost is scored with a wrong Q̂). No side passes outside the action space.
 - `docs/plan.md`: status of every phase, results, **current state and next steps** (top).
 - `docs/algorithm.md`: how the C++ engine computes things (incremental counts, recycling
   rule, gap tokens, encoding by op-log replay, file format).

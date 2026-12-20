@@ -1,5 +1,10 @@
 // Incremental BPE trainer with token recycling.
 //
+// Training is the least-cost policy of the MDP in docs/framework.md: state = live tokens +
+// parse of the corpus, actions = add a merge / gap token, delete or recycle a token, cost =
+// change in encoded length (exact here) plus estimated future-cost terms (slot value, freeze
+// cost / unlock gain). Every step takes the action with the lowest estimated cost.
+//
 // The corpus is a set of documents stored as one doubly linked list over flat arrays
 // ("slots"). Pair counts are maintained incrementally: every edit of the sequence
 // subtracts the contribution of the affected stretch, applies the change, and adds the
@@ -52,11 +57,12 @@ struct StepInfo {
 class Trainer {
 public:
     // docs: raw bytes; weights: per-document multiplicity (empty = all 1);
-    // gaps: also learn 1-gap template tokens (incompatible with recycling).
+    // gaps: also learn 1-gap template tokens.
     explicit Trainer(const std::vector<std::string>& docs, const std::vector<int64_t>& weights = {},
                      bool gaps = false);
 
-    // Train until the vocab is full and no recycle helps (or max_ops is hit).
+    // Run the policy until the vocab is full and no action has negative estimated cost
+    // (or max_ops is hit).
     // cb is called after every op; throwing from it aborts training (state stays consistent).
     void train(const TrainConfig& cfg, const std::function<void(const Op&, const StepInfo&)>& cb = {});
 

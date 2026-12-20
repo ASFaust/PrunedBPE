@@ -1,4 +1,9 @@
-"""Reference implementation of the full action set of docs/framework.md (slow, small data).
+"""Reference implementation of the MDP of docs/framework.md (slow, small data).
+
+State: rule set + parse of the corpus. Actions: add a rule, or replace one (remove + add).
+Cost: change in encoded length. Policy: least estimated cost, Q̂ = exact immediate cost (here
+from a full recount, replaces simulated exactly) + estimated future cost (slot value, freeze
+cost). Training ends when no action has negative estimated cost.
 
 Rules (tokens) have an arity and a body of constants and parameter uses:
     byte                  arity 0

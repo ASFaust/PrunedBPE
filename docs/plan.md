@@ -1,6 +1,8 @@
 # Plan and status
 
-Goal: make PrunedBPE usable (clean API, fast training) and try gap tokens.
+Goal: make PrunedBPE usable (clean API, fast training) and explore tokens beyond merges, all
+within one formulation ([framework.md](framework.md)): Polish-notation tokens, learned as an MDP
+with a least-estimated-cost policy.
 
 ## Current state and next steps (2026-12-20, handoff to the research server)
 

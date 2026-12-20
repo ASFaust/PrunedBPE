@@ -1,6 +1,12 @@
 # PrunedBPE
 
-Byte-level BPE whose tokens are not frozen once created. When a vocab slot can be put to better
+Tokenization learned as a sequential decision problem. Tokens are rules in Polish (prefix)
+notation (merges, and experimentally templates with a hole and counters), and training is a
+Markov decision process: at every step take the action (add, remove or replace a token) with
+the least estimated cost, where cost is the change in encoded length now plus estimated effects
+on future steps. See [docs/framework.md](docs/framework.md).
+
+The core case is byte-level BPE whose tokens are not frozen once created. When a vocab slot can be put to better
 use, a token is **recycled**: its occurrences are expanded back into its parts and the slot
 holds a new token. The criterion is the one BPE greedily optimizes anyway: the encoded length of
 the training corpus at a fixed vocab size. A recycle happens only if it shortens the encoding
@@ -105,8 +111,8 @@ python tools/visualize.py --load tok.json --lines snippet.py --layout matrix -o 
 
 ## How it works
 
-[docs/framework.md](docs/framework.md): the model behind everything (tokens as rules with
-arity, the action set, the cost of each decision). [docs/algorithm.md](docs/algorithm.md): incremental exact pair counting, the recycling rule,
+[docs/framework.md](docs/framework.md): the model behind everything (tokens as rules in Polish
+notation; learning as an MDP with a least-estimated-cost policy; the cost terms). [docs/algorithm.md](docs/algorithm.md): incremental exact pair counting, the recycling rule,
 encoding by replaying the op log, file format. [docs/plan.md](docs/plan.md): status and next
 steps.
 

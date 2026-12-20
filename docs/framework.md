@@ -1,55 +1,76 @@
-# Framework: tokens as rules, decisions as costs
+# Framework: Polish-notation tokens, learned as an MDP
 
-This is the model every feature should fit into. It separates two questions:
+This is the model every part of PrunedBPE fits into. In one paragraph:
 
-1. **What actions are allowed?** (this document's first half: rules, arity, the action set)
-2. **How are actions scored against each other?** (the second half: the cost of each decision,
-   with the exact gain separated from the heuristic corrections, which are the tuning knobs)
+> A tokenization is a set of **rules** (tokens), each with an arity, and a text is encoded as a
+> sequence of tokens in **Polish (prefix) notation**. Learning the tokenization is a
+> **Markov decision process**: the state is the current rule set together with the current parse
+> of the training corpus; an action adds, removes or replaces a rule; the transition rewrites
+> the parse deterministically; the cost of an action is the change in encoded length. Training
+> follows a **least-cost policy**: at every step it takes the action with the lowest *estimated*
+> cost, the exact immediate cost plus estimates of its future cost.
 
-How the engine computes these numbers efficiently is in [algorithm.md](algorithm.md).
+Two questions are kept apart:
 
-## Tokens are production rules
+1. **What actions are allowed?** The rule types and the action set (sections 1–2).
+2. **What does an action cost?** An exact immediate cost plus estimated future-cost terms
+   (section 3). The estimates are the research and tuning surface.
 
-The vocabulary is a grammar. Every token is a rule with an **arity** (number of parameters) and a
-**body**: a short sequence of constants (tokens) and parameter occurrences.
+How the C++ engine computes these numbers incrementally is in [algorithm.md](algorithm.md).
+
+## 1. Tokens: rules in Polish notation
+
+The vocabulary is a grammar. Every token is a rule with an **arity** (number of arguments) and a
+**body**: a short sequence of constants (tokens) and argument uses.
 
 | rule type | arity | body | generic over | status |
 |---|---|---|---|---|
 | byte | 0 | the byte | | always present |
 | merge | 0 | `A B` | (specific to A, B) | engine |
 | gap (template) | 1 | `A x B` | the filler x | engine |
-| counter | 1 | `x x … x` (n times, n ≤ K) | the repeated unit x | prototype only |
+| counter | 1 | `x x … x` (n times, n ≤ K) | the repeated unit x | reference |
 | long gap | n | `A x₁ … xₙ B` | the n fillers | idea |
 
-An encoding is written in **prefix order** (Polish notation): a token is followed by exactly as
-many complete units as its arity. A *unit* is a token together with its arguments. Prefix order
-with fixed arities is uniquely decodable, so no delimiters or scopes are needed:
+An encoding is written in **Polish notation**: every token is followed by exactly as many
+complete units as its arity. A *unit* is a token together with its arguments. Polish notation
+with fixed arities is uniquely decodable, so no delimiters, brackets or scopes are needed:
 
     A A A B        with R3(x) = x x x          ->  R3 A B          units: [R3 A] [B]
     f ( a ) ;      with G(x) = "( x )"          ->  f G a ;         units: [f] [G a] [;]
 
 **Arguments are frozen.** Rules apply to sequences of complete units. Once `A` is the argument
 of `R3`, the pair `(A, B)` in `A A A B` is not a pair of units; the pair at that spot is
-`([R3 A], B)`. This is what keeps every rule's scope unambiguous. Its price is the freeze cost
-below.
+`([R3 A], B)`. This keeps every rule's scope unambiguous; its price is the freeze cost below.
 
 **Word boundaries** (optional) constrain only arity-0 rules: merges never cross a pretokenization
-boundary, so words stay intact. Rules with parameters may span words: their job is structure.
+boundary, so words stay intact. Rules with arguments may span words: their job is structure.
 
-## The training state and the action set
+## 2. Learning as a Markov decision process
 
-The state is the current **parse** of the corpus under the live rules (a sequence of units), the
-set of live rules, and the vocabulary budget V. Each step chooses one action:
+| MDP | PrunedBPE |
+|---|---|
+| state `s` | the live rule set and the parse of the training corpus under it (a sequence of units) |
+| actions `A(s)` | **add** a rule into a free slot; **remove** a rule (inline it everywhere: occurrences are replaced by its body, arguments re-exposed); **replace** = remove + add in one step |
+| constraints | vocab budget V; minimum occurrence count; word boundaries for merges; K for counters |
+| transition | deterministic: apply the action to the parse (an add rewrites its occurrences greedily left to right, nested ones from the inside out; a remove inlines) |
+| cost `c(s, a)` | change in encoded length `L(s') − L(s)`, in tokens (negative = shorter) |
+| episode | from the byte parse until no action has negative estimated cost (or an op limit) |
+| objective | minimal final length of the training corpus, as a proxy for held-out length |
+| policy | least estimated cost: `a* = argmin_a Q̂(s, a)` |
 
-- **add** a rule into a free slot;
-- **remove** a rule (inline it everywhere: its occurrences are replaced by its body, arguments
-  re-exposed) and free its slot;
-- **replace** = remove + add in one step (recycling).
+The optimal policy would minimize `Q(s, a) = c(s, a) + V(s')`, where `V(s')` is the best
+achievable further change in length from the next state. Computing `V` is a tree search over
+all future action sequences, so training uses an estimate:
 
-Candidates for *add* come from one count table over the current parse, with one entry kind per
+    Q̂(s, a) = c(s, a)  +  Ĥ(s, a)
+              exact      estimated future cost (sum of stated terms, in tokens)
+
+and takes the least-cost action. Plain BPE is this MDP with only *add merge* actions and `Ĥ = 0`.
+
+Actions are generated from one candidate table over the current parse, one pattern kind per
 rule type:
 
-| pattern counted | candidate rule |
+| pattern counted over top-level units | candidate rule |
 |---|---|
 | adjacent units `(a, b)` | merge `a b` |
 | skip pair `(a, _, b)` (any unit in between) | gap `a x b` |
@@ -57,53 +78,54 @@ rule type:
 | `(a, _ⁿ, b)` | long gap |
 
 Merges and gaps are specific to their constants, so their counts are per pair. A counter is
-generic: its count sums over all repeated units, which is why counters can be *learned* like
-everything else instead of being preallocated or applied as a separate pass.
+generic: its count sums over all repeated units, which is why counters are learned actions like
+everything else rather than preallocated tokens or a separate pass.
 
-## The cost of each decision
+**Encoding unseen text** replays the training episode's actions in order on the new text: the
+same deterministic transitions, applied to a different initial state.
 
-All quantities are in tokens of the training encoding (the length L of the parse, counted in
-tokens). An occurrence of a unit `u` costs `c(u)` tokens: 1 for its head plus its arguments.
+## 3. The cost of an action
 
-### Exact part (what the action does to L now)
+All costs are in tokens of the training encoding. An occurrence of a unit `u` costs `c(u)`
+tokens: 1 for its head plus its arguments.
 
-Adding rule r saves, per occurrence, the tokens of the matched units minus the new unit:
+### Immediate cost `c(s, a)` (exact)
 
-| rule | before | after | saved per occurrence |
+Adding rule r changes, per occurrence, the matched units into one new unit:
+
+| rule | before | after | cost per occurrence |
 |---|---|---|---|
-| merge `A B` | 2 | 1 | 1 |
-| gap `A x B` | 2 + c(x) | 1 + c(x) | 1 |
-| counter `R_n`, on x | n·c(x) | 1 + c(x) | (n−1)·c(x) − 1 |
-| long gap, arity n | 2 + Σc(xᵢ) | 1 + Σc(xᵢ) | 1 |
+| merge `A B` | 2 | 1 | −1 |
+| gap `A x B` | 2 + c(x) | 1 + c(x) | −1 |
+| counter `R_n`, on x | n·c(x) | 1 + c(x) | −((n−1)·c(x) − 1) |
+| long gap, arity n | 2 + Σc(xᵢ) | 1 + Σc(xᵢ) | −1 |
 
-Removing rule k costs the reverse for each of its occurrences (an inlined body is longer by what
-the rule saved). Occurrences of k that sit inside other rules' bodies or arguments are handled by
-rewriting those (see [algorithm.md](algorithm.md)).
+Removing rule k costs the reverse for each of its occurrences. A replace costs the removal plus
+the add *in the state after the removal*: occurrences the removal destroys or creates count
+exactly (the reference implementation simulates this; the engine tracks it incrementally).
+Overlapping occurrences of one pattern count as the number that can actually be applied.
 
-Interactions are part of the exact cost: removing k also changes the candidates that involve k
-(a replace must not count occurrences that the removal destroys), and overlapping occurrences of
-one pattern are counted as the number that can actually be applied.
+### Estimated future cost `Ĥ(s, a)`
 
-### Heuristic part (what the action does to the future)
-
-Greedy steps only see L now. Everything below estimates what an action changes about future
-steps; these are the knobs to tune, and each should be stated as a cost in the same unit.
+Each term estimates how the action changes the cost of the steps that follow, in tokens. These
+are the knobs; a new rule type is only correctly scored once all of its terms are present.
 
 - **Slot value (opportunity cost).** A slot used now is not available later. While the vocab is
-  growing, an add competes with the best alternative use of the slot; a replace must beat
-  "add the best candidate into a fresh slot". Current estimate: the gain of the next-best
-  candidate.
-- **Freeze cost / unlock gain.** An argument cannot form pairs across the rule's body, so adding
-  an arity ≥ 1 rule loses future merges its arguments would have made with their neighbours;
-  removing it gives them back. Current estimate (`gap_freeze_weight`): the pairs that would
-  still be merged before the budget runs out (count at least the estimated last merge's count).
-- **Generalization.** A rule that only fits one stretch of text (the "bee movie" problem) pays
-  off on the training parse but not on unseen text. Current knob: a minimum count
+  growing, adding r competes with the best alternative use of the slot, and a replace must beat
+  "add the best candidate into a fresh slot". Estimate: the gain of the next-best candidate.
+- **Freeze cost (adds) / unlock gain (removes).** Arguments cannot form pairs across a rule's
+  body, so adding an arity ≥ 1 rule loses the future merges its arguments would have made with
+  their neighbours; removing such a rule gives them back. Estimate (`gap_freeze_weight`, `--freeze`):
+  one token per frozen pair that would still be merged before the budget runs out (count at
+  least the estimated count of the last merge). Required for every rule with arguments: without
+  it, gaps and counters are scored with a wrong Q̂ (see the lessons).
+- **Generalization.** A rule that only fits one stretch of text (the "bee movie" problem) lowers
+  the training length but not the held-out length. Current knob: minimum count
   (`min_pair_count`); candidate replacement: document frequency.
-- **Parse mismatch.** The encoder parses unseen text by replaying rules in training order; it
-  may parse differently than an optimal parse would. Not estimated yet.
+- **Parse mismatch.** Encoding replays the actions on unseen text, which may parse it
+  differently than the training corpus. Not estimated yet.
 
-## Lessons so far (held-out bytes/token, higher = better)
+## 4. Lessons so far (held-out bytes/token, higher = better)
 
 - Merges + recycling (remove/replace) beat plain BPE everywhere: [plan.md](plan.md).
 - Gaps without the freeze cost hurt badly (code −42%); with a crude delay (`gap_after`) or with
@@ -115,7 +137,7 @@ steps; these are the knobs to tune, and each should be stated as a cost in the s
   hole lengths as separate rules mostly learned function-word frames (`the ␣3 of`), not
   delimiters. Both point to the same gap: counters and gaps need to be candidates scored inside
   one action space, with their side effects in the cost, not passes bolted on.
-- Reference implementation (`experiments/rules/`): scored without the freeze cost, gaps and
-  counters make the result 10–16% worse; with it they are at least neutral. So the freeze cost is
-  not an optional extra but part of the cost of every rule with an argument, and comparisons of
-  action types must always include it.
+- Reference implementation (`experiments/rules/`): with Q̂ missing the freeze cost, gaps and
+  counters make the result 10–16% worse; with it they are at least neutral. The freeze cost is
+  not an optional extra but part of Q̂ for every rule with arguments: comparing action types
+  only makes sense when each is scored with its full Q̂.

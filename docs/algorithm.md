@@ -1,5 +1,10 @@
 # Algorithm
 
+This document describes the C++ engine: an efficient implementation of the least-cost policy of
+the MDP in [framework.md](framework.md), for the actions *add merge*, *add gap*, *remove* and
+*replace* (= recycle). The decision rule below is its Q̂: the exact immediate change in length
+plus the slot-value estimate (and, for gaps, the freeze cost / unlock gain).
+
 PrunedBPE is byte-level BPE where a learned token can be **recycled**: deleted (its
 occurrences are expanded back into the parts it was made of) so that its vocab slot can hold
 a more useful token. The objective is the usual one, the length of the encoded training corpus
@@ -37,7 +42,8 @@ max-heaps (an entry is pushed whenever a count changes; stale entries are skippe
 
 ## Choosing the next op
 
-Let `g(P)` be the count of pair `P`, `P1`/`P2` the best and second-best pair, and for a learned
+This is the policy: every op's immediate cost is exact (the engine predicts and asserts the length
+change), and the comparisons below add the slot-value estimate. Let `g(P)` be the count of pair `P`, `P1`/`P2` the best and second-best pair, and for a learned
 token `k` with expansion length `len(k)`:
 
 * deleting `k` costs `c(k) = (len(k) - 1) * count(k)` extra tokens;
