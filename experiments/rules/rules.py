@@ -74,6 +74,7 @@ class Grammar:
         self.space = space        # space rule: no side of a rule ends in a space after a word byte
         self._space_ok = {}
         self.banned = set()       # candidate keys the policy may not add (counterfactual rollouts)
+        self.banned_actions = set()  # ("replace" | "crep", removed rule, key) the policy may not take
 
     # ------------------------------------------------------------------ units
     def c(self, u):
@@ -524,7 +525,8 @@ class Grammar:
                 net = t1 - cost
                 value = net + max(t2, 0) if free > 0 else net
                 need = s1 if free > 0 else self.min_gain - 1
-                if net >= self.min_gain and value > need and (choice is None or choice[0] == "add" or value > choice[2]):
+                if (net >= self.min_gain and value > need and ("replace", k, c1) not in self.banned_actions
+                        and (choice is None or choice[0] == "add" or value > choice[2])):
                     choice = ("replace", (k, c1), value, simtable[c1])
         if self.recycle and self.crep:
             # Add r and remove one of its constituents, inlining what is left of it.
@@ -548,7 +550,8 @@ class Grammar:
                     self.restore(inner)
                     value = net + other if free > 0 else net
                     need = s1 if free > 0 else self.min_gain - 1
-                    if net >= self.min_gain and value > need and (choice is None or choice[0] == "add" or value > choice[2]):
+                    if (net >= self.min_gain and value > need and ("crep", k, key) not in self.banned_actions
+                            and (choice is None or choice[0] == "add" or value > choice[2])):
                         choice = ("crep", (k, key), value, table[key])
                 self.restore(saved)
                 self.next_id = nid

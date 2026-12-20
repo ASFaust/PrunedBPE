@@ -1,0 +1,2 @@
+run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 144
+prose: train 256 KB, val 256 KB, vocab 1024, sample 2, 32 chunks  (val bytes/token, higher = better)

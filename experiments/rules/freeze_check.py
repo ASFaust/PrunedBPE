@@ -40,18 +40,22 @@ def rollout(args):
     """Fork: ban `key`, take the policy's next choice, train to the end."""
     sys.setrecursionlimit(100000)
     g, docs, key, step, temporary = args
-    g.banned.add(key)
+    action = key if key[0] in ("replace", "crep") else None   # ban one replace, not its added rule
+    if action:
+        g.banned_actions.add(action)
+    else:
+        g.banned.add(key)
     before = g.length(docs)
     choice = g.choose(docs)
     if choice is None:
-        return before, len(g.encode(VAL)), 0, "none", 0
+        return before, len(g.encode(VAL)), 0, "none", 0, 0
     docs, z = g.apply(docs, choice)
     alt = f"{choice[0]}:{g.kind[z]}:{g.show_rule(z)}"
     imm = before - g.length(docs)
     if temporary:
         g.banned.discard(key)
     L, Lv = finish(g, docs, step + 1)
-    return L, Lv, imm, alt, choice[3][2]
+    return L, Lv, imm, alt, choice[3][2], choice[2]
 
 
 def main():
@@ -68,6 +72,11 @@ def main():
     ap.add_argument("--sample", type=int, default=0)
     ap.add_argument("--chunks", type=int, default=1)
     ap.add_argument("--controls", type=int, default=12, help="merge adds to fork as controls")
+    ap.add_argument("--all", action="store_true",
+                    help="calibrate every action type: fork at every add of a rule that is not a merge, and "
+                         "at every --every-th replace (there the replace itself is banned, so the fork "
+                         "shows whether replacing beat the best other action)")
+    ap.add_argument("--every", type=int, default=2)
     ap.add_argument("--workers", type=int, default=4, help="parallel rollouts (cap the cores from outside too)")
     args = ap.parse_args()
     rng = random.Random(args.sample)
@@ -82,7 +91,7 @@ def main():
           f"{' words' if args.words else ''} sample {args.sample} chunks {args.chunks}", flush=True)
     t0 = time.perf_counter()
     control_every = max(1, (args.vocab - 256) // max(1, args.controls))
-    merges_seen = 0
+    merges_seen = replaces_seen = 0
     pending = []
     with mp.Pool(args.workers) as pool:
         for step in range(4 * args.vocab):
@@ -90,36 +99,44 @@ def main():
             if choice is None:
                 break
             key = choice[1][1] if choice[0] != "add" else choice[1]
-            fork = key[0] in ("gap", "count")
+            fork = key[0] in ("gap", "count") or (args.all and key[0] != "merge" and choice[0] == "add")
+            ban, temporary = key, False
             if key[0] == "merge" and choice[0] == "add":
                 merges_seen += 1
                 fork = merges_seen % control_every == 0
-            job = pool.apply_async(rollout, ((copy.deepcopy(g), docs, key, step, key[0] == "merge"),)) if fork else None
+                temporary = True
+            elif args.all and choice[0] != "add":
+                replaces_seen += 1
+                fork = replaces_seen % args.every == 0
+                ban = (choice[0], choice[1][0], key)
+            job = pool.apply_async(rollout, ((copy.deepcopy(g), docs, ban, step, temporary),)) if fork else None
             before = g.length(docs)
             docs, z = g.apply(docs, choice)
             if job:
                 pending.append(dict(step=step, op=choice[0], kind=key[0], rule=g.show_rule(z),
                                     occ=choice[3][0], frozen=choice[3][2], outer=choice[3][3], imm=before - g.length(docs),
+                                    value=choice[2],
                                     live=g.live, job=job))
         L, Lv = g.length(docs), len(g.encode(VAL))
         print(f"# main: train {nt / L:.3f} val {nv / Lv:.3f} bytes/token (higher = better), "
               f"L {L}, {g.stats}, {len(pending)} forks  [{time.perf_counter() - t0:.0f}s]", flush=True)
-        print("step\top\tkind\trule\tocc\tfrozen\touter\tI\tA\tF\tA_val\talt\talt_frozen")
+        print("step\top\tkind\trule\tocc\tfrozen\touter\tI\tA\tF\tA_val\talt\talt_frozen\tvalue\talt_value")
         for p in pending:
-            Lf, Lvf, imm_alt, alt, alt_frozen = p["job"].get()
+            Lf, Lvf, imm_alt, alt, alt_frozen, alt_value = p["job"].get()
             A, I = Lf - L, p["imm"] - imm_alt
-            p.update(A=A, I=I, F=I - A, A_val=Lvf - Lv)
+            p.update(A=A, I=I, F=I - A, A_val=Lvf - Lv, Qd=p["value"] - alt_value)
             print(f"{p['step']}\t{p['op']}\t{p['kind']}\t{p['rule']}\t{p['occ']}\t{p['frozen']}\t{p['outer']}\t{I}\t{A}\t"
-                  f"{I - A}\t{p['A_val']}\t{alt}\t{alt_frozen}", flush=True)
-    print(f"# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val"
-          f"  [{time.perf_counter() - t0:.0f}s]")
-    for kind in ("gap", "count", "merge"):
-        rows = [p for p in pending if p["kind"] == kind]
-        if rows:
-            m = lambda k: sum(p[k] for p in rows) / len(rows)
-            print(f"# {kind:6s} n {len(rows):3d}  I {m('I'):+7.1f}  frozen {m('frozen'):6.1f}  outer {m('outer'):6.1f}  F {m('F'):+7.1f}  "
-                  f"A {m('A'):+7.1f}  A>0 {sum(p['A'] > 0 for p in rows) / len(rows):.2f}  A_val {m('A_val'):+7.1f}")
-
+                  f"{I - A}\t{p['A_val']}\t{alt}\t{alt_frozen}\t{p['value']}\t{alt_value}", flush=True)
+    print(f"# action: n | Q̂ gap = estimated advantage over the next choice | A = true advantage (tokens of the final "
+          f"training encoding, > 0: the action was right) | share right | A_val (held-out)  [{time.perf_counter() - t0:.0f}s]")
+    groups = {}
+    for p in pending:
+        groups.setdefault((p["op"], p["kind"]), []).append(p)
+    for (op, kind), rows in sorted(groups.items()):
+        m = lambda k: sum(p[k] for p in rows) / len(rows)
+        print(f"# {op:8s}{kind:6s} n {len(rows):3d}  I {m('I'):+7.1f}  frozen {m('frozen'):6.1f}  Q̂gap {m('Qd'):+7.1f}  "
+              f"F {m('F'):+7.1f}  A {m('A'):+7.1f}  A>0 {sum(p['A'] > 0 for p in rows) / len(rows):.2f}  "
+              f"A<0 {sum(p['A'] < 0 for p in rows) / len(rows):.2f}  A_val {m('A_val'):+7.1f}")
 
 if __name__ == "__main__":
     main()
