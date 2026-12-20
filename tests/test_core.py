@@ -306,3 +306,52 @@ def test_shortest_needs_merge_only_vocab():
         Tokenizer.train([text], 300, gaps=True).encode(text, shortest=True)
     with pytest.raises(ValueError):
         Tokenizer.train([text], 300, pretokenize="gpt2").encode(text, shortest=True)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_refine_keeps_an_exact_shortest_parse(seed):
+    """The refiner's locally updated parse, counts and length equal a parse from scratch, every
+    replace shortens the training encoding, and the encoder reproduces its length."""
+    rng = random.Random(seed)
+    syl = ["ka", "to", "mi", "ren", "sol", "ta", "ve", "lo", "qu", "ist", "an", "der", "en", "sch"]
+    words = ["".join(rng.choice(syl) for _ in range(rng.randrange(1, 4))) for _ in range(150)]
+    zipf = [1 / (i + 1) for i in range(len(words))]
+    docs = [" ".join(rng.choices(words, zipf, k=rng.randrange(50, 900))).encode() for _ in range(12)]
+    base = Tokenizer.train(docs, 256 + 250)
+    ref = _core.Refiner(docs, base.ops)
+    lengths = []
+    for _ in range(400):                       # one replace at a time, verified after each
+        before = ref.stats()["replaces"]
+        ref.run(max_replaces=before + 1, threads=2)
+        if ref.stats()["replaces"] == before:
+            break
+        assert ref.verify()
+        lengths.append(ref.length)
+    assert ref.verify()
+    st = ref.stats()
+    assert len(lengths) >= 5, "the test corpus should allow some replaces"
+    assert lengths == sorted(lengths, reverse=True) and len(set(lengths)) == len(lengths)
+    assert st["length_before"] - st["length_after"] >= st["bound_gain"] >= st["replaces"]
+    tok = Tokenizer(ref.ops())
+    assert tok.vocab_size == base.vocab_size
+    assert sum(len(tok.encode(d, shortest=True)) for d in docs) == ref.length
+    assert ref.length <= sum(len(base.encode(d, shortest=True)) for d in docs)
+
+
+def test_train_with_refine():
+    rng = random.Random(5)
+    syl = ["ka", "to", "mi", "ren", "sol", "ta", "ve", "lo", "qu", "ist", "an", "der", "en", "sch"]
+    words = ["".join(rng.choice(syl) for _ in range(rng.randrange(1, 4))) for _ in range(150)]
+    text = " ".join(rng.choices(words, [1 / (i + 1) for i in range(len(words))], k=8000)).encode()
+    base = Tokenizer.train([text], 256 + 250)
+    tok = Tokenizer.train([text], 256 + 250, refine=True)
+    assert tok.meta["refine_stats"]["replaces"] >= 5
+    assert tok.meta["parse"] == "shortest" and tok.vocab_size == base.vocab_size
+    ids = tok.encode(text)                     # shortest parse by default
+    assert tok.decode_bytes(ids) == text
+    assert len(ids) == tok.meta["train_tokens"] < len(base.encode(text, shortest=True))
+    assert tok.encode(text, shortest=False) != ids or len(ids) == len(tok.encode(text, shortest=False))
+    again = pickle.loads(pickle.dumps(tok))
+    assert again.encode(text) == ids and again.encode_batch([text[:500]]) == [tok.encode(text[:500])]
+    with pytest.raises(ValueError):
+        Tokenizer.train([text], 300, refine=True, gaps=True)

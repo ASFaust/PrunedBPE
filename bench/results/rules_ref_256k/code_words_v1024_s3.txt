@@ -3,3 +3,4 @@ code: train 256 KB, val 256 KB, vocab 1024, word boundaries, sample 3  (val byte
 merge                          val 2.559  train 2.884  live {'merge': 768}  adds 768 replaces 0  [151s]
 merge+rec                      val 2.618  train 2.990  live {'merge': 768}  adds 768 replaces 337  [3128s]
 merge+rec+gap                  val 2.688  train 3.176  live {'merge': 649, 'gap': 119}  adds 768 replaces 286  [3568s]
+merge+rec+count                val 2.625  train 2.991  live {'merge': 767, 'count': 1}  adds 768 replaces 337  [3103s]

@@ -51,6 +51,7 @@ different sample than the PC's (other stdlib file set), so compare code numbers 
 ## Layout
 ```
 csrc/                 C++ core: trainer.cpp (incremental engine), encoder.cpp (op-log replay),
+                      segment.h (shortest-segmentation encoder), refine.cpp (refinement under it),
                       pretokenize.cpp (exact GPT-2 regex in C++), bindings.cpp
 python/prunedbpe/     Tokenizer API (tokenizer.py), corpus loading, pretokenize, viz (SVG pictures)
 tests/                test_core.py (vs reference BPE, pretok, viz), test_gaps.py (gaps, recycling)

@@ -4,6 +4,7 @@
 
 #include "encoder.h"
 #include "pretokenize.h"
+#include "refine.h"
 #include "trainer.h"
 
 namespace py = pybind11;
@@ -123,6 +124,36 @@ PYBIND11_MODULE(_core, m) {
         .def("expansion", &Trainer::expansion)
         .def("sequences", &Trainer::sequences)
         .def("verify", &Trainer::verify);
+
+    py::class_<Refiner>(m, "Refiner", "Refinement under the shortest parse (csrc/refine.h).")
+        .def(py::init([](const std::vector<std::string>& docs, const std::vector<OpTuple>& ops) {
+            return Refiner(docs, ops_from_py(ops));
+        }), "docs"_a, "ops"_a)
+        .def("run", [](Refiner& r, int64_t min_pair_count, int64_t min_gain, int64_t max_replaces,
+                       int candidates, int threads) {
+            RefineConfig cfg;
+            cfg.min_pair_count = min_pair_count;
+            cfg.min_gain = min_gain;
+            cfg.max_replaces = max_replaces;
+            cfg.candidates = candidates;
+            cfg.threads = threads;
+            py::gil_scoped_release release;
+            r.run(cfg);
+        }, "min_pair_count"_a = 2, "min_gain"_a = 1, "max_replaces"_a = -1, "candidates"_a = 64, "threads"_a = 0)
+        .def("ops", [](const Refiner& r) { return ops_to_py(r.ops()); })
+        .def_property_readonly("length", &Refiner::length)
+        .def("stats", [](const Refiner& r) {
+            const RefineStats& s = r.stats();
+            py::dict d;
+            d["length_before"] = s.length_before;
+            d["length_after"] = s.length_after;
+            d["replaces"] = s.replaces;
+            d["bound_gain"] = s.bound_gain;
+            d["segments"] = s.segments;
+            d["segment_bytes"] = s.segment_bytes;
+            return d;
+        })
+        .def("verify", &Refiner::verify);
 
     py::class_<Segmenter>(m, "Segmenter",
                           "Shortest segmentation into a fixed vocabulary (list of bytes; empty = dead id).")

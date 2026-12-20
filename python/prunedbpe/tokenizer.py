@@ -45,6 +45,7 @@ class Tokenizer:
         gap_after: float = 0.0,
         gap_scale: float = 1.0,
         gap_freeze_weight: float = 1.0,
+        refine: bool = False,
         min_count: int = 2,
         min_recycle_gain: int = 1,
         max_ops: Optional[int] = None,
@@ -62,6 +63,10 @@ class Tokenizer:
         recycle:          allow deleting tokens to reuse their slot (PrunedBPE); False = plain BPE.
         pretokenize:      "gpt2" (or a regex): split text into words first; tokens never cross
                           word boundaries. Trains on unique words weighted by count: much faster.
+        refine:           after training, improve the vocabulary under the shortest parse (replace
+                          rarely used tokens by frequent adjacent pairs of the shortest
+                          segmentation; csrc/refine.h). The tokenizer then encodes with the
+                          shortest parse by default. Not with gaps or pretokenize.
         gaps:             also allow gap actions: 1-gap template tokens like "(_)" (experimental).
                           Encodings are then in Polish (prefix) notation: a template id is
                           followed by the tokens of the unit in its hole.
@@ -83,6 +88,8 @@ class Tokenizer:
         """
         if gaps and pretokenize:
             raise ValueError("gaps=True needs tokens across word boundaries; don't combine with pretokenize")
+        if refine and (gaps or pretokenize):
+            raise ValueError("refine=True needs a merge-only vocabulary without pretokenization")
         docs = sample_documents(load_documents(data), max_bytes, chunk_bytes, seed)
         n_bytes = sum(len(d) for d in docs)
         t0 = time.perf_counter()
@@ -120,6 +127,17 @@ class Tokenizer:
         )
         t_train = time.perf_counter() - t0 - t_init
         ops = trainer.ops()
+        train_tokens, refined = trainer.length, None
+        if refine:
+            refiner = _core.Refiner(docs, ops)
+            refiner.run(min_pair_count=min_count, min_gain=min_recycle_gain, threads=threads)
+            ops, train_tokens, refined = refiner.ops(), refiner.length, refiner.stats()
+            refined["seconds"] = round(time.perf_counter() - t0 - t_init - t_train, 3)
+            if verbose:
+                print(f"[prunedbpe] refined under the shortest parse: {refined['replaces']} replaces, "
+                      f"{refined['length_before']} -> {refined['length_after']} tokens "
+                      f"in {refined['seconds']:.1f}s", file=sys.stderr)
+            t_train += refined["seconds"]
         if verbose:
             print(f"\n[prunedbpe] {len(ops)} ops in {t_train:.1f}s, final vocab {trainer.live_tokens}, "
                   f"bytes/token {n_bytes / max(trainer.length, 1):.3f}", file=sys.stderr)
@@ -127,20 +145,27 @@ class Tokenizer:
             vocab_size=vocab_size, recycle=recycle, pretokenize=pretokenize, gaps=gaps, gap_after=gap_after, gap_scale=gap_scale,
             gap_freeze_weight=gap_freeze_weight, min_count=min_count, min_recycle_gain=min_recycle_gain,
             max_ops=max_ops, max_bytes=max_bytes, chunk_bytes=chunk_bytes, seed=seed,
-            train_bytes=n_bytes, train_tokens=trainer.length, train_seconds=round(t_train + t_init, 3),
+            train_bytes=n_bytes, train_tokens=train_tokens, train_seconds=round(t_train + t_init, 3),
         )
+        if refine:
+            # train_tokens is the length of the shortest parse; encode() uses that parse by default
+            meta.update(refine=True, parse="shortest", refine_stats=refined)
         tok = cls(ops, meta, pretokenize=pretokenize)
         return (tok, trainer) if _return_trainer else tok
 
     # ------------------------------------------------------------------ encoding
-    def encode(self, data: Union[str, bytes], shortest: bool = False) -> List[int]:
+    def encode(self, data: Union[str, bytes], shortest: Optional[bool] = None) -> List[int]:
         """Token ids of ``data``.
 
         shortest=False: replay the training operations on the text (the parse training used).
         shortest=True:  the fewest tokens of the final vocabulary that cover the text. Depends on
                         the vocabulary only; never longer than the replay, typically 2-4% shorter.
                         Not available with gap tokens or pretokenization.
+        Default (None): the shortest parse if the tokenizer was trained with refine=True,
+                        otherwise the replay.
         """
+        if shortest is None:
+            shortest = self.meta.get("parse") == "shortest"
         if shortest:
             self._check_shortest()
             return self._encoder.encode_shortest(data)
@@ -168,7 +193,9 @@ class Tokenizer:
             raise ValueError("shortest=True needs a merge-only vocabulary without pretokenization")
 
     def encode_batch(self, data: Iterable[Union[str, bytes]], threads: int = 0,
-                     shortest: bool = False) -> List[List[int]]:
+                     shortest: Optional[bool] = None) -> List[List[int]]:
+        if shortest is None:
+            shortest = self.meta.get("parse") == "shortest"
         if shortest:
             self._check_shortest()
             return self._encoder.encode_batch_shortest(list(data), threads)

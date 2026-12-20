@@ -167,3 +167,33 @@ token, then the lowest id (two tokens can have the same bytes, e.g. `(a, bc)` an
 the lowest id is ever emitted). It needs the vocabulary only, not the op log, and runs about 3x
 faster than the replay (11 vs 3.5 MB/s on code, vocab 16384, one thread).
 
+## Refinement under the shortest parse (`refine=True`, `csrc/refine.h`)
+
+After normal training, the vocabulary is improved with the parse the shortest-segmentation
+encoder uses. State = vocabulary; parse = shortest segmentation of the training corpus, kept
+exactly; action = replace token k by the concatenation of two adjacent tokens (a, b), taken while
+
+    count(a, b) - count(k) * (cover(k) - 1)  >=  min_recycle_gain
+
+(`count(a, b)`: adjacencies in the current parse, a guaranteed gain; `cover(k)`: the fewest other
+tokens that spell k, so the second term is the most a removal can cost). k is the cheapest of
+the 64 least used tokens, (a, b) the most frequent pair (lazy max-heap). Each replace is appended
+to the op log as `DELETE k`, `MERGE (a, b)`, so the file format is unchanged; the tokenizer's
+meta says `parse: shortest` and `encode` then defaults to the shortest parse.
+
+Local updates. A position is a **cut** if no vocabulary token matches the text across it. Every
+parse has a boundary at every cut, so the shortest parse is the concatenation of the shortest
+parses of the segments between cuts, and these are short (6–16 bytes on average, measured on
+prose and code at vocab 4096–32768). A replace therefore only re-parses the segments that contain
+an occurrence of k in the parse (from per-token position lists, validated lazily) or of the new
+token's string anywhere in the text (found by `memchr` on the string's rarest byte + `memcmp`;
+the cuts inside such an occurrence are cleared first). Token counts, pair counts and the length
+change by exactly the difference between the old and new tokens of those segments, including the
+two pairs across the segment's ends. Cuts created by removals are not added back, which only
+makes later segments a little longer. `Refiner::verify()` compares everything with a parse from
+scratch; the tests call it after every single replace.
+
+Cost: the initial shortest parse and pair count of the corpus (multithreaded parse), then per
+replace one string search over the corpus and a few hundred small segments. Measured on 32 MB,
+one core: +3–10 s on top of 15–30 s of training (vocab 4096–32768), for 60–450 replaces.
+

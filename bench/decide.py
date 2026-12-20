@@ -21,6 +21,7 @@ DATA = ROOT / "data"
 CONFIGS = [
     ("plain", dict(recycle=False)),
     ("recycle", dict(recycle=True)),
+    ("recycle+refine", dict(recycle=True, refine=True)),  # encodes with the shortest parse
     ("recycle+gaps", dict(recycle=True, gaps=True, gap_freeze_weight=1.0)),
     ("recycle+gaps after 0.9", dict(recycle=True, gaps=True, gap_freeze_weight=1.0, gap_after=0.9)),
 ]
@@ -50,6 +51,9 @@ def main():
             res = dict(corpus=args.corpus, mb=mb, seed=args.seed, vocab=vocab, config=name,
                        train_bpt=round(tok.meta["train_bytes"] / tok.meta["train_tokens"], 4),
                        train_s=round(secs, 1), ops=len(tok.ops), templates=len(templates))
+            if "refine_stats" in tok.meta:
+                res["refine_s"] = tok.meta["refine_stats"]["seconds"]
+                res["refine_replaces"] = tok.meta["refine_stats"]["replaces"]
             for vn, val in vals.items():
                 ids = tok.encode(val)
                 assert tok.decode_bytes(ids) == val

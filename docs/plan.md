@@ -238,6 +238,35 @@ adds / replaces by their guaranteed bounds, then trial replaces judged by the tr
   refinement phase after normal training is cheap and worth having.
 - Recycling keeps its advantage over plain BPE under the shortest parse (+1–2.4%).
 
+### Result: refinement in the engine (`refine=True`) and the larger code corpus
+
+`Tokenizer.train(..., refine=True)` (`csrc/refine.h`, algorithm.md): exact shortest parse kept by
+local re-parsing between cuts; verified against a from-scratch parse after every replace in the
+tests. Logs in `bench/results/refine/` (32 MB samples, 3 seeds, one core; held-out bytes/token,
+higher = better):
+
+| corpus | vocab | recycling, replay | recycling, shortest parse | + refined | training time |
+|---|---|---|---|---|---|
+| prose | 4096 | 3.865 | 3.970 | 3.984 (+3.1% over replay) | 19 s → 23 s |
+| prose | 16384 | 5.245 | 5.420 | 5.440 (+3.7%) | 25 s → 33 s |
+| prose | 32768 | 5.954 | 6.158 | 6.176 (+3.7%) | 30 s → 40 s |
+| pycode | 4096 | 3.928 | 4.047 | 4.064 (+3.5%) | 15 s → 18 s |
+| pycode | 16384 | 5.234 | 5.415 | 5.436 (+3.9%) | 19 s → 25 s |
+| pycode | 32768 | 5.882 | 6.098 | 6.118 (+4.0%) | 22 s → 30 s |
+
+Refinement itself adds +0.3–0.4% over the shortest-parse encoder (the Python prototype got
++0.4–1.0% on 8 MB with its extra trial phase and batch pairing; a trial phase is not in the
+engine yet) for 20–33% more training time. On unseen projects (`pycode_valnew`) the gains are
+the same size (e.g. vocab 16384: 5.169 → 5.353 → 5.367).
+
+Gaps on the larger code corpus (`bench/results/decide/pycode*`, replay encoder): recycling + gaps
+is +0.8–1.0% over recycling at 32 MB and 128 MB, on held-out files and on unseen projects alike,
+with sd <= 0.1; plain BPE is −0.9 to −1.9%. With 128 MB, training and held-out differ by only
+0–2% (the stdlib corpus: 10–23%), so `pycode` is the code corpus to use from now on.
+
+Open: gaps and the shortest parse cannot be combined yet (shortest derivation with templates),
+so today it is either +1% (gaps) or +3–4% (shortest parse + refinement).
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie

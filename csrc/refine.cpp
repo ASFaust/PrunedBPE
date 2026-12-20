@@ -1,0 +1,392 @@
+#include "refine.h"
+
+#include <algorithm>
+#include <cstring>
+#include <limits>
+#include <thread>
+
+namespace pbpe {
+
+Refiner::Refiner(const std::vector<std::string>& docs, const std::vector<Op>& ops) : ops_(ops) {
+    // Token strings and liveness from the op log.
+    for (int t = 0; t < kNumBytes; ++t) {
+        str_.push_back(std::string(1, char(t)));
+        alive_.push_back(1);
+    }
+    for (const Op& op : ops) {
+        PBPE_CHECK(op.kind != GAP, "refine: not available for vocabularies with gap tokens");
+        if (op.kind == MERGE) {
+            str_.push_back(str_[op.a] + str_[op.b]);
+            alive_.push_back(1);
+        } else {
+            alive_[op.a] = 0;
+        }
+    }
+    size_t total = 0;
+    for (const auto& d : docs) total += d.size();
+    PBPE_CHECK(total < size_t(std::numeric_limits<int32_t>::max()), "refine: corpus too large (2 GiB limit)");
+    text_.reserve(total);
+    for (const auto& d : docs) {
+        if (d.empty()) continue;
+        doc_start_.push_back(pos_t(text_.size()));
+        text_ += d;
+    }
+    doc_start_.push_back(pos_t(text_.size()));
+    hist_.fill(0);
+    for (unsigned char c : text_) ++hist_[c];
+
+    // Trie over the live tokens. Of several live tokens with the same bytes only the lowest id is
+    // parsed with (like the encoder); the others are "shadows": unused, free to replace.
+    root_.fill(-1);
+    node_tok_.assign(1, -1);
+    in_trie_.assign(str_.size(), 0);
+    shadows_.assign(str_.size(), 0);
+    shadow_of_.assign(str_.size(), -1);
+    for (tok_t t = 0; t < tok_t(str_.size()); ++t) {
+        if (!alive_[t]) continue;
+        const int32_t node = trie_find(str_[t]);
+        if (node >= 0 && node_tok_[node] >= 0) {
+            shadow_of_[t] = node_tok_[node];
+            ++shadows_[node_tok_[node]];
+        } else {
+            trie_insert(t);
+        }
+    }
+    count_.assign(str_.size(), 0);
+    where_.resize(str_.size());
+}
+
+// Node at which the string s ends, or -1 if the trie has no such path.
+int32_t Refiner::trie_find(std::string_view s) const {
+    int32_t node = root_[uint8_t(s[0])];
+    for (size_t i = 1; i < s.size() && node >= 0; ++i) {
+        const auto it = edge_.find((uint64_t(uint32_t(node)) << 8) | uint8_t(s[i]));
+        node = it == edge_.end() ? -1 : it->second;
+    }
+    return node;
+}
+
+void Refiner::trie_insert(tok_t t) {
+    const std::string& s = str_[t];
+    int32_t node = root_[uint8_t(s[0])];
+    if (node < 0) {
+        node = root_[uint8_t(s[0])] = int32_t(node_tok_.size());
+        node_tok_.push_back(-1);
+    }
+    for (size_t i = 1; i < s.size(); ++i) {
+        auto [it, fresh] = edge_.emplace((uint64_t(uint32_t(node)) << 8) | uint8_t(s[i]), int32_t(node_tok_.size()));
+        if (fresh) node_tok_.push_back(-1);
+        node = it->second;
+    }
+    node_tok_[node] = t;
+    in_trie_[t] = 1;
+    longest_ = std::max(longest_, s.size());
+}
+
+void Refiner::parse_segment(pos_t lo, pos_t hi, std::vector<tok_t>& out, std::vector<int32_t>& best,
+                            std::vector<tok_t>& from, bool cuts) {
+    const size_t m = hi - lo;
+    const char* text = text_.data() + lo;
+    best.assign(m + 1, std::numeric_limits<int32_t>::max());
+    from.resize(m + 1);
+    best[0] = 0;
+    size_t far = 0;  // furthest end of a token match starting before i
+    for (size_t i = 0; i < m; ++i) {
+        if (cuts && i > 0 && far <= i) cut_[lo + i] = 1;
+        const int32_t bi = best[i] + 1;  // finite: every byte is a token
+        int32_t node = root_[uint8_t(text[i])];
+        size_t j = i + 1;
+        while (node >= 0) {
+            const tok_t tok = node_tok_[node];
+            if (tok >= 0) {
+                if (bi < best[j]) {
+                    best[j] = bi;
+                    from[j] = tok;
+                }
+                far = std::max(far, j);
+            }
+            if (j == m) break;
+            const auto it = edge_.find((uint64_t(uint32_t(node)) << 8) | uint8_t(text[j]));
+            if (it == edge_.end()) break;
+            node = it->second;
+            ++j;
+        }
+    }
+    out.resize(best[m]);
+    size_t k = out.size();
+    for (size_t i = m; i > 0; i -= str_[from[i]].size()) out[--k] = from[i];
+}
+
+void Refiner::pair_add(tok_t a, tok_t b, cnt_t d) {
+    const uint64_t key = pair_key(a, b);
+    if (d > 0) {
+        const cnt_t c = (pairs_[key] += d);
+        if (c >= min_pair_count_) heap_.emplace(c, key);
+    } else {
+        const auto it = pairs_.find(key);
+        if ((it->second += d) == 0) pairs_.erase(it);
+    }
+}
+
+void Refiner::initial_parse(int threads) {
+    const size_t n = text_.size(), n_docs = doc_start_.size() - 1;
+    tok_at_.assign(n, -1);
+    cut_.assign(n + 1, 0);
+    if (threads <= 0) threads = default_threads();
+    threads = std::max(1, std::min<int>(threads, int(n_docs)));
+    std::vector<std::thread> pool;
+    for (int w = 0; w < threads; ++w) {
+        pool.emplace_back([&, w] {
+            std::vector<tok_t> toks, from;
+            std::vector<int32_t> best;
+            for (size_t d = w; d < n_docs; d += threads) {
+                parse_segment(doc_start_[d], doc_start_[d + 1], toks, best, from, true);
+                pos_t p = doc_start_[d];
+                for (tok_t t : toks) {
+                    tok_at_[p] = t;
+                    p += pos_t(str_[t].size());
+                }
+            }
+        });
+    }
+    for (auto& t : pool) t.join();
+    for (pos_t s : doc_start_) cut_[s] = 1;
+    length_ = 0;
+    for (size_t d = 0; d < n_docs; ++d) {
+        tok_t prev = -1;
+        for (pos_t p = doc_start_[d]; p < doc_start_[d + 1];) {
+            const tok_t t = tok_at_[p];
+            ++count_[t];
+            where_[t].push_back(p);
+            if (prev >= 0) ++pairs_[pair_key(prev, t)];
+            prev = t;
+            ++length_;
+            p += pos_t(str_[t].size());
+        }
+    }
+    for (const auto& [key, c] : pairs_)
+        if (c >= min_pair_count_) heap_.emplace(c, key);
+    parsed_ = true;
+}
+
+// Parse the segments around the given byte spans again and update all counts.
+void Refiner::reparse(std::vector<std::pair<pos_t, pos_t>>& spans) {
+    std::sort(spans.begin(), spans.end());
+    std::vector<tok_t> old, fresh, from;
+    std::vector<int32_t> best;
+    pos_t done = 0;  // everything before this cut is up to date
+    for (const auto& [x, y] : spans) {
+        if (y <= done) continue;
+        pos_t lo = std::max(x, done), hi = y;
+        while (!cut_[lo]) --lo;
+        lo = std::max(lo, done);
+        while (!cut_[hi]) ++hi;
+        done = hi;
+        old.clear();
+        for (pos_t p = lo; p < hi; p += pos_t(str_[tok_at_[p]].size())) old.push_back(tok_at_[p]);
+        parse_segment(lo, hi, fresh, best, from, false);
+        ++stats_.segments;
+        stats_.segment_bytes += hi - lo;
+        if (fresh == old) continue;
+        // neighbours across the two cuts (none at a document boundary)
+        const bool doc_lo = std::binary_search(doc_start_.begin(), doc_start_.end(), lo);
+        const bool doc_hi = std::binary_search(doc_start_.begin(), doc_start_.end(), hi);
+        tok_t prev = -1, next = doc_hi ? -1 : tok_at_[hi];
+        if (!doc_lo) {
+            pos_t q = lo - 1;
+            while (tok_at_[q] < 0) --q;
+            prev = tok_at_[q];
+        }
+        auto account = [&](const std::vector<tok_t>& seq, cnt_t d) {
+            tok_t left = prev;
+            for (tok_t t : seq) {
+                count_[t] += d;
+                if (left >= 0) pair_add(left, t, d);
+                left = t;
+            }
+            if (next >= 0 && left >= 0) pair_add(left, next, d);
+        };
+        account(old, -1);
+        std::fill(tok_at_.begin() + lo, tok_at_.begin() + hi, -1);
+        pos_t p = lo;
+        for (tok_t t : fresh) {
+            tok_at_[p] = t;
+            where_[t].push_back(p);
+            p += pos_t(str_[t].size());
+        }
+        account(fresh, +1);
+        length_ += int64_t(fresh.size()) - int64_t(old.size());
+    }
+}
+
+// The fewest other live tokens that spell token k.
+int Refiner::cover(tok_t k) const {
+    const std::string& s = str_[k];
+    const size_t m = s.size();
+    std::vector<int> best(m + 1, std::numeric_limits<int>::max());
+    best[0] = 0;
+    for (size_t i = 0; i < m; ++i) {
+        const int bi = best[i] + 1;
+        int32_t node = root_[uint8_t(s[i])];
+        size_t j = i + 1;
+        while (node >= 0) {
+            if (node_tok_[node] >= 0 && !(i == 0 && j == m) && bi < best[j]) best[j] = bi;
+            if (j == m) break;
+            const auto it = edge_.find((uint64_t(uint32_t(node)) << 8) | uint8_t(s[j]));
+            if (it == edge_.end()) break;
+            node = it->second;
+            ++j;
+        }
+    }
+    return best[m];
+}
+
+// Every occurrence of the string s in the text (within documents): its span is added to
+// `spans`, and the cuts inside it are cleared (a token now matches across them).
+void Refiner::occurrences_of_string(const std::string& s, std::vector<std::pair<pos_t, pos_t>>& spans) {
+    size_t r = 0;  // search for the needle's rarest byte, then compare
+    for (size_t i = 1; i < s.size(); ++i)
+        if (hist_[uint8_t(s[i])] < hist_[uint8_t(s[r])]) r = i;
+    const size_t len = s.size();
+    const char* base = text_.data();
+    for (size_t d = 0; d + 1 < doc_start_.size(); ++d) {
+        const size_t ds = doc_start_[d], de = doc_start_[d + 1];
+        if (de - ds < len) continue;
+        const char* q = base + ds + r;
+        const char* end = base + de - (len - r) + 1;  // last admissible position of the rare byte + 1
+        while (q < end && (q = static_cast<const char*>(std::memchr(q, s[r], end - q)))) {
+            const char* start = q - r;
+            if (std::memcmp(start, s.data(), len) == 0) {
+                const pos_t x = pos_t(start - base);
+                std::fill(cut_.begin() + x + 1, cut_.begin() + x + len, 0);
+                spans.emplace_back(x, pos_t(x + len));
+            }
+            ++q;
+        }
+    }
+}
+
+// The most frequent adjacent pair that does not involve `banned`; c = the adjacencies that can
+// be merged for sure (a run a a a counts half).
+bool Refiner::best_pair(tok_t banned, tok_t& a, tok_t& b, cnt_t& c) {
+    std::vector<std::pair<cnt_t, uint64_t>> skipped;
+    bool found = false;
+    while (!heap_.empty()) {
+        const auto [cnt, key] = heap_.top();
+        const auto it = pairs_.find(key);
+        if (it == pairs_.end() || it->second != cnt) {
+            heap_.pop();  // stale
+            continue;
+        }
+        if (cnt < min_pair_count_) break;
+        a = key_first(key);
+        b = key_second(key);
+        c = a == b ? cnt / 2 : cnt;
+        if (a == banned || b == banned || c < min_pair_count_) {
+            skipped.push_back(heap_.top());
+            heap_.pop();
+            continue;
+        }
+        found = true;
+        break;
+    }
+    for (const auto& e : skipped) heap_.push(e);
+    return found;
+}
+
+void Refiner::run(const RefineConfig& cfg) {
+    min_pair_count_ = cfg.min_pair_count;
+    if (!parsed_) {
+        initial_parse(cfg.threads);
+        stats_.length_before = length_;
+    }
+    std::vector<std::pair<cnt_t, tok_t>> cand;
+    std::vector<std::pair<pos_t, pos_t>> spans;
+    while (cfg.max_replaces < 0 || stats_.replaces < cfg.max_replaces) {
+        // The cheapest removal among the least used tokens.
+        cand.clear();
+        for (tok_t t = kNumBytes; t < tok_t(str_.size()); ++t)
+            if (alive_[t] && shadows_[t] == 0) cand.emplace_back(count_[t], t);
+        if (cand.empty()) break;
+        const size_t n_cand = std::min(cand.size(), size_t(std::max(1, cfg.candidates)));
+        std::partial_sort(cand.begin(), cand.begin() + n_cand, cand.end());
+        cnt_t cost = std::numeric_limits<cnt_t>::max();
+        tok_t k = -1;
+        for (size_t i = 0; i < n_cand; ++i) {
+            const auto [cnt, t] = cand[i];
+            const cnt_t c = cnt == 0 ? 0 : cnt * (cover(t) - 1);
+            if (c < cost) {
+                cost = c;
+                k = t;
+            }
+        }
+        tok_t a, b;
+        cnt_t c;
+        if (!best_pair(k, a, b, c) || c - cost < cfg.min_gain) break;
+
+        // Replace k by (a, b).
+        ops_.push_back({DELETE, k, -1, -1});
+        alive_[k] = 0;
+        spans.clear();
+        if (in_trie_[k]) {
+            node_tok_[trie_find(str_[k])] = -1;
+            in_trie_[k] = 0;
+            for (pos_t p : where_[k])
+                if (tok_at_[p] == k) spans.emplace_back(p, pos_t(p + str_[k].size()));
+        } else {
+            --shadows_[shadow_of_[k]];
+        }
+        std::vector<pos_t>().swap(where_[k]);
+        const tok_t z = tok_t(str_.size());
+        str_.push_back(str_[a] + str_[b]);
+        {
+            const int32_t node = trie_find(str_.back());
+            PBPE_CHECK(node < 0 || node_tok_[node] < 0, "refine: the new token already exists");
+        }
+        alive_.push_back(1);
+        in_trie_.push_back(0);
+        shadows_.push_back(0);
+        shadow_of_.push_back(-1);
+        count_.push_back(0);
+        where_.emplace_back();
+        ops_.push_back({MERGE, a, b, z});
+        trie_insert(z);
+        occurrences_of_string(str_[z], spans);
+        const int64_t before = length_;
+        reparse(spans);
+        PBPE_CHECK(before - length_ >= c - cost, "refine: a replace gained less than its bound");
+        ++stats_.replaces;
+        stats_.bound_gain += c - cost;
+    }
+    stats_.length_after = length_;
+}
+
+bool Refiner::verify() const {
+    Refiner fresh(std::vector<std::string>(), {});
+    fresh.text_ = text_;
+    fresh.hist_ = hist_;
+    fresh.doc_start_ = doc_start_;
+    fresh.str_ = str_;
+    fresh.alive_ = alive_;
+    fresh.in_trie_.assign(str_.size(), 0);
+    fresh.count_.assign(str_.size(), 0);
+    fresh.where_.resize(str_.size());
+    fresh.root_.fill(-1);
+    fresh.node_tok_.assign(1, -1);
+    fresh.edge_.clear();
+    fresh.min_pair_count_ = min_pair_count_;
+    for (tok_t t = 0; t < tok_t(str_.size()); ++t)
+        if (in_trie_[t]) fresh.trie_insert(t);
+    fresh.initial_parse(1);
+    if (fresh.tok_at_ != tok_at_ || fresh.length_ != length_ || fresh.count_ != count_) return false;
+    if (fresh.pairs_.size() != pairs_.size()) return false;
+    for (const auto& [key, c] : pairs_) {
+        const auto it = fresh.pairs_.find(key);
+        if (it == fresh.pairs_.end() || it->second != c) return false;
+    }
+    for (size_t p = 0; p < cut_.size(); ++p)
+        if (cut_[p] && !fresh.cut_[p]) return false;  // a cut we rely on must be a true cut
+    return true;
+}
+
+}  // namespace pbpe
