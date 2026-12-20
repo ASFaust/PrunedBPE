@@ -84,7 +84,35 @@ generic: its count sums over all repeated units, which is why counters are learn
 everything else rather than preallocated tokens or a separate pass.
 
 **Encoding unseen text** replays the training episode's actions in order on the new text: the
-same deterministic transitions, applied to a different initial state.
+same deterministic transitions, applied to a different initial state. (Alternative: the shortest parse
+with the final rule set, see "The transition" below.)
+
+### The transition: replay or shortest parse
+
+The MDP above leaves one thing open: how the parse follows from an action. Two choices, same
+states' rule sets, same actions, same cost definition:
+
+| | replay transition (engine today) | shortest-parse transition |
+|---|---|---|
+| parse after an action | the old parse, rewritten: an add replaces its occurrences greedily, a remove inlines | the shortest encoding of the corpus with the new rule set |
+| state | rule set + parse (depends on the order of the actions) | rule set alone (the parse is a function of it) |
+| encoding unseen text | replay the episode's actions | shortest encoding with the final rule set; no op log needed |
+| immediate cost of an add | exact: −(occurrences) | **bounded**: at most −(occurrences in the current parse), since rewriting them is one valid parse and the shortest one is no longer |
+| immediate cost of a remove | exact: inlining | bounded: at most the inlining cost |
+| parse mismatch between training and encoding | exists, not estimated | none by construction |
+
+This is still the same MDP with a least-estimated-cost policy; the dynamic program is how a
+transition is computed, not how the MDP is solved. What it gives up is the exactness of the
+immediate cost (and with it the simple incremental bookkeeping): `Q̂ = bound on the immediate
+cost + estimated future cost`. Under the shortest parse a merge is no longer a rule that is
+*applied*; a token is a string, and `A B` only records how it was found.
+
+Status: the shortest parse exists as an **encoder** for merge-only vocabularies
+(`Tokenizer.encode(..., shortest=True)`, +2.7–4.4% held-out bytes/token with the vocabulary
+unchanged, see [plan.md](plan.md)). As a **training transition** it is being prototyped. Open:
+the shortest encoding with rules that have arguments (a shortest derivation: the filler of a
+hole must itself parse to one unit), which is where Polish notation and the shortest parse have
+to be reconciled.
 
 ## 3. The cost of an action
 

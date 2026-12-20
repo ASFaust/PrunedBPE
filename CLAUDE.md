@@ -24,6 +24,7 @@ python -m venv venv && . venv/bin/activate
 pip install -e ".[test,bench]"                  # builds the C++ extension (pybind11)
 python setup.py build_ext --inplace -j 4        # dev rebuild after changing csrc/ (.so lands in python/prunedbpe/)
 python bench/prepare_data.py                    # data/: WikiText-103 prose (HF download) + Python stdlib code
+python bench/prepare_pycode.py                  # data/pycode_*: 317 MB of Python from PyPI sdists (pinned in bench/pycode_manifest.json)
 PYTHONPATH=python:tests python -m pytest -q     # ~125 tests, ~2 s
 ```
 The code corpus is the stdlib of the Python that runs `prepare_data.py`; all results in the
@@ -39,7 +40,9 @@ different sample than the PC's (other stdlib file set), so compare code numbers 
   research server never use all cores or all GPUs. An uncapped benchmark once froze the user's PC. Start small, watch the
   output, never pipe a long run through `tail`. Long runs go in the background.
 - **Always state the metric direction**: held-out bytes/token, *higher = better*.
-- Don't rebuild the `.so` while a process using it is running.
+- Don't rebuild the `.so` in place while a process using it is running. If one is: build without
+  `--inplace`, copy the new `.so` next to the old one under a temporary name and `mv` it over
+  (new inode; running processes keep the old file).
 - Commit and push regularly (after each tested unit of work or finished experiment). `master` is the main branch.
 - The user prefers the length-based recycling criterion (recycle only if the encoding gets
   shorter) over a frequency threshold (the old idea on branch `origin/just_freq_thresh`).

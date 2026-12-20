@@ -133,7 +133,17 @@ class Tokenizer:
         return (tok, trainer) if _return_trainer else tok
 
     # ------------------------------------------------------------------ encoding
-    def encode(self, data: Union[str, bytes]) -> List[int]:
+    def encode(self, data: Union[str, bytes], shortest: bool = False) -> List[int]:
+        """Token ids of ``data``.
+
+        shortest=False: replay the training operations on the text (the parse training used).
+        shortest=True:  the fewest tokens of the final vocabulary that cover the text. Depends on
+                        the vocabulary only; never longer than the replay, typically 2-4% shorter.
+                        Not available with gap tokens or pretokenization.
+        """
+        if shortest:
+            self._check_shortest()
+            return self._encoder.encode_shortest(data)
         if self._pattern is None:
             return self._encoder.encode(data)
         if self._native:
@@ -153,7 +163,15 @@ class Tokenizer:
             out.extend(cache[p])
         return out
 
-    def encode_batch(self, data: Iterable[Union[str, bytes]], threads: int = 0) -> List[List[int]]:
+    def _check_shortest(self) -> None:
+        if self._pattern is not None or self.meta.get("gaps") or any(self._encoder.arities()):
+            raise ValueError("shortest=True needs a merge-only vocabulary without pretokenization")
+
+    def encode_batch(self, data: Iterable[Union[str, bytes]], threads: int = 0,
+                     shortest: bool = False) -> List[List[int]]:
+        if shortest:
+            self._check_shortest()
+            return self._encoder.encode_batch_shortest(list(data), threads)
         if self._native:
             return self._encoder.encode_batch_pretokenized(list(data), threads)
         if self._pattern is not None:

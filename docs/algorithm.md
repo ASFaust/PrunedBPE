@@ -156,3 +156,14 @@ still exact (and verified in the tests).
 JSON: `{"format": "prunedbpe", "version": 1, "meta": {...}, "ops": [[a, b], [k], [a, b, "gap"], ...]}`,
 where `[a, b]` is a merge and `[a, b, "gap"]` a gap merge (ids assigned consecutively from 256 in
 op order), and `[k]` a deletion, all in internal ids.
+
+## Shortest-segmentation encoder
+
+`Encoder::encode_shortest` (merge-only vocabularies): the fewest tokens of the final vocabulary
+that cover the text. A trie over the tokens' byte strings (root children indexed directly, deeper
+edges hashed by (node, byte)); `best[j]` = fewest tokens covering the first j bytes, relaxed from
+every position i along the trie path of `text[i:]`; O(n · longest token). Ties: the longest last
+token, then the lowest id (two tokens can have the same bytes, e.g. `(a, bc)` and `(ab, c)`; only
+the lowest id is ever emitted). It needs the vocabulary only, not the op log, and runs about 3x
+faster than the replay (11 vs 3.5 MB/s on code, vocab 16384, one thread).
+

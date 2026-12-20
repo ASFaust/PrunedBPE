@@ -267,3 +267,42 @@ def test_default_threads_is_capped(monkeypatch):
     assert _core.default_threads() == 3
     monkeypatch.setenv("PRUNEDBPE_THREADS", "junk")
     assert _core.default_threads() == n
+
+
+def _shortest_reference(data, vocab):
+    """Fewest tokens covering data, by a plain dynamic program."""
+    words = set(vocab)
+    longest = max(map(len, words))
+    best = [0] + [len(data) + 1] * len(data)
+    for i in range(len(data)):
+        for j in range(i + 1, min(len(data), i + longest) + 1):
+            if data[i:j] in words and best[i] + 1 < best[j]:
+                best[j] = best[i] + 1
+    return best[-1]
+
+
+@pytest.mark.parametrize("recycle", [False, True])
+def test_shortest_segmentation(recycle):
+    import random
+    from prunedbpe import Tokenizer
+    rng = random.Random(3)
+    words = ["ab", "abc", "bcd", "cdab", "a", "dd", "abcdabcd", "\u00e9t\u00e9"]
+    text = " ".join(rng.choice(words) for _ in range(3000)).encode()
+    tok = Tokenizer.train([text[:12000]], 256 + 60, recycle=recycle)
+    for data in (text[12000:], b"", b"x", bytes(range(256)) * 2, text[:50]):
+        ids = tok.encode(data, shortest=True)
+        assert tok.decode_bytes(ids) == data
+        assert len(ids) == _shortest_reference(data, tok.vocab())
+        assert len(ids) <= len(tok.encode(data))
+    batch = [text[i:i + 500] for i in range(0, 5000, 500)]
+    assert tok.encode_batch(batch, threads=2, shortest=True) == [tok.encode(b, shortest=True) for b in batch]
+    assert tok.encode("ab abc", shortest=True) == tok.encode(b"ab abc", shortest=True)
+
+
+def test_shortest_needs_merge_only_vocab():
+    from prunedbpe import Tokenizer
+    text = b"f(a) g(b) h(c) f(b) g(c) h(a) " * 200
+    with pytest.raises(ValueError):
+        Tokenizer.train([text], 300, gaps=True).encode(text, shortest=True)
+    with pytest.raises(ValueError):
+        Tokenizer.train([text], 300, pretokenize="gpt2").encode(text, shortest=True)

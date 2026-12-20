@@ -81,6 +81,7 @@ Encoder::Encoder(const std::vector<Op>& ops) : ops_(ops) {
         prefix_.push_back(pre[t]);
         ext_arity_.push_back(arity_[t]);
     }
+    if (!has_gaps_) build_trie();
 }
 
 // What t consists of at time `time`: its rule, with parts deleted before `time` expanded.
@@ -331,6 +332,63 @@ std::vector<std::vector<int32_t>> Encoder::encode_batch(const std::vector<std::s
 std::vector<std::vector<int32_t>> Encoder::encode_batch_pretokenized(const std::vector<std::string>& texts,
                                                                      int threads) const {
     return parallel_map(texts, threads, [this](const std::string& t) { return encode_pretokenized(t); });
+}
+
+void Encoder::build_trie() {
+    trie_root_.fill(-1);
+    trie_token_.assign(1, -1);
+    for (int32_t id = 0; id < int32_t(vocab_.size()); ++id) {
+        const std::string& s = vocab_[id];
+        if (s.empty()) continue;
+        int32_t node = trie_root_[uint8_t(s[0])];
+        if (node < 0) {
+            node = trie_root_[uint8_t(s[0])] = int32_t(trie_token_.size());
+            trie_token_.push_back(-1);
+        }
+        for (size_t i = 1; i < s.size(); ++i) {
+            const uint64_t key = (uint64_t(uint32_t(node)) << 8) | uint8_t(s[i]);
+            auto [it, fresh] = trie_edge_.emplace(key, int32_t(trie_token_.size()));
+            if (fresh) trie_token_.push_back(-1);
+            node = it->second;
+        }
+        if (trie_token_[node] < 0) trie_token_[node] = id;  // equal byte strings: the lowest id
+    }
+}
+
+std::vector<int32_t> Encoder::encode_shortest(const std::string& text) const {
+    PBPE_CHECK(!has_gaps_, "encode_shortest: not available for vocabularies with gap tokens");
+    const size_t n = text.size();
+    // best[i]: fewest tokens covering text[0, i); from[i]: the last token of such a cover.
+    std::vector<int32_t> best(n + 1, std::numeric_limits<int32_t>::max());
+    std::vector<int32_t> from(n + 1, -1);
+    best[0] = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const int32_t bi = best[i] + 1;  // every byte is a token, so best[i] is finite
+        int32_t node = trie_root_[uint8_t(text[i])];
+        size_t j = i + 1;
+        while (node >= 0) {
+            const int32_t tok = trie_token_[node];
+            if (tok >= 0 && bi < best[j]) {
+                best[j] = bi;
+                from[j] = tok;
+            }
+            if (j == n) break;
+            const auto it = trie_edge_.find((uint64_t(uint32_t(node)) << 8) | uint8_t(text[j]));
+            if (it == trie_edge_.end()) break;
+            node = it->second;
+            ++j;
+        }
+    }
+    std::vector<int32_t> out(n ? best[n] : 0);
+    size_t k = out.size();
+    for (size_t i = n; i > 0; i -= vocab_[from[i]].size()) out[--k] = from[i];
+    return out;
+}
+
+std::vector<std::vector<int32_t>> Encoder::encode_batch_shortest(const std::vector<std::string>& texts,
+                                                                 int threads) const {
+    PBPE_CHECK(!has_gaps_, "encode_shortest: not available for vocabularies with gap tokens");
+    return parallel_map(texts, threads, [this](const std::string& t) { return encode_shortest(t); });
 }
 
 std::string Encoder::decode(const std::vector<int32_t>& ids) const {

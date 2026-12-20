@@ -67,7 +67,7 @@ def longest_match(data, root):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--corpus", default="code", choices=["code", "prose"])
+    ap.add_argument("--corpus", default="code", choices=["code", "prose", "pycode"])
     ap.add_argument("--vocab", type=int, nargs="+", default=[4096, 16384, 32768])
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--exp", nargs="+", default=["parse", "mincount", "size"])

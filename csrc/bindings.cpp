@@ -130,6 +130,9 @@ PYBIND11_MODULE(_core, m) {
         .def("encode_internal", &Encoder::encode_internal, "data"_a, py::call_guard<py::gil_scoped_release>())
         .def("encode_batch", &Encoder::encode_batch, "data"_a, "threads"_a = 0,
              py::call_guard<py::gil_scoped_release>())
+        .def("encode_shortest", &Encoder::encode_shortest, "data"_a, py::call_guard<py::gil_scoped_release>())
+        .def("encode_batch_shortest", &Encoder::encode_batch_shortest, "data"_a, "threads"_a = 0,
+             py::call_guard<py::gil_scoped_release>())
         .def("decode", [](const Encoder& e, const std::vector<int32_t>& ids) { return py::bytes(e.decode(ids)); })
         .def_property_readonly("vocab_size", &Encoder::vocab_size)
         .def("vocab", [](const Encoder& e) {

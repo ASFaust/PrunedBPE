@@ -1,0 +1,396 @@
+{
+ "train": [
+  {
+   "name": "numpy",
+   "version": "2.5.5",
+   "url": "https://files.pythonhosted.org/packages/4e/3a/8770c288c47f0b5c2a786d3c20e79f66fd245f2d42cd232d7cd5e00e83e5/numpy-2.5.5.tar.gz",
+   "sha256": "5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf"
+  },
+  {
+   "name": "scipy",
+   "version": "1.18.1",
+   "url": "https://files.pythonhosted.org/packages/7e/74/66de6258867beb2ef08f35f9f2ac017a52cacd5081714d239ff1a442d458/scipy-1.18.1.tar.gz",
+   "sha256": "52c4b7422442aba924d03ad4019852b08a92e64ea187b933135687bfe2747307"
+  },
+  {
+   "name": "pandas",
+   "version": "3.1.2",
+   "url": "https://files.pythonhosted.org/packages/8e/1c/c72c50f6da0283a55096f004c67ecf8f4523eae4dc97fe2b124332ba58f6/pandas-3.1.2.tar.gz",
+   "sha256": "66c6613dbc2b5e47c1e716d8b74e78849e19ec8ef61b60d4752e725bf61e758b"
+  },
+  {
+   "name": "matplotlib",
+   "version": "3.11.2",
+   "url": "https://files.pythonhosted.org/packages/e7/c8/9aa712a0afb882649424dd8de8ad9aa6235e796e84c6052e8f6dc1598d0d/matplotlib-3.11.2.tar.gz",
+   "sha256": "cec596316640f2b394b8f0daa0ea61a8eae82d017b620b9f202befb972a59ea4"
+  },
+  {
+   "name": "scikit-learn",
+   "version": "1.10.0",
+   "url": "https://files.pythonhosted.org/packages/6a/da/b51443e5b14fa8958d7b48adf27efd7f81b6086a30531ba38b04d03d36ef/scikit_learn-1.10.0.tar.gz",
+   "sha256": "e69db5781da26e02a7b626538ca35738036431239ca29b45ce7c37a9bdc2c219"
+  },
+  {
+   "name": "sympy",
+   "version": "1.14.0",
+   "url": "https://files.pythonhosted.org/packages/83/d3/803453b36afefb7c2bb238361cd4ae6125a569b4db67cd9e79846ba2d68c/sympy-1.14.0.tar.gz",
+   "sha256": "d3d3fe8df1e5a0b42f0e7bdf50541697dbe7d23746e894990c030e2b05e72517"
+  },
+  {
+   "name": "networkx",
+   "version": "3.7",
+   "url": "https://files.pythonhosted.org/packages/dc/76/3af777226b63a5e64a6b36b1ec5855c14e2b94a37096d4760e595fc43511/networkx-3.7.tar.gz",
+   "sha256": "fd77a511bd90f39f3d016351345b52cf5319b813bdca01de3f755d3cca62e96a"
+  },
+  {
+   "name": "django",
+   "version": "6.1.4",
+   "url": "https://files.pythonhosted.org/packages/24/ee/343918ea09635e6971a2ade48e3d5faf44a2fc26d5b2afc83aa818b66ecd/django-6.1.4.tar.gz",
+   "sha256": "15426d60693e8d1cdeb73cbbb776a2222a6953cf9e16de32e303bd9581e3cbef"
+  },
+  {
+   "name": "flask",
+   "version": "3.1.3",
+   "url": "https://files.pythonhosted.org/packages/26/00/35d85dcce6c57fdc871f3867d465d780f302a175ea360f62533f12b27e2b/flask-3.1.3.tar.gz",
+   "sha256": "0ef0e52b8a9cd932855379197dd8f94047b359ca0a78695144304cb45f87c9eb"
+  },
+  {
+   "name": "sqlalchemy",
+   "version": "2.1.10",
+   "url": "https://files.pythonhosted.org/packages/a2/bb/5779a9a9a8557567a51728bcc402c14adbc5fff9d5fdfef4e47224a1d214/sqlalchemy-2.1.10.tar.gz",
+   "sha256": "fea5643722303be9cd9a9bb18924fb451046522d3a83d9b1dea118411575b182"
+  },
+  {
+   "name": "requests",
+   "version": "2.34.2",
+   "url": "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz",
+   "sha256": "f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed"
+  },
+  {
+   "name": "urllib3",
+   "version": "2.8.1",
+   "url": "https://files.pythonhosted.org/packages/d4/a4/bbf89623456fed491a6620fb1983795ae40d3bdd29baa3816895f4047240/urllib3-2.8.1.tar.gz",
+   "sha256": "e7d3300530d62cdca7358781619e2d9ec169098e948ec0a2c5bef45b652f6b95"
+  },
+  {
+   "name": "pip",
+   "version": "26.3.1",
+   "url": "https://files.pythonhosted.org/packages/a0/8b/08f444d34df3d628402a0ab6ba23de930808fe69f56f4a6cd25aecbf7609/pip-26.3.1.tar.gz",
+   "sha256": "ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79"
+  },
+  {
+   "name": "setuptools",
+   "version": "84.2.1",
+   "url": "https://files.pythonhosted.org/packages/70/b3/c19426f783614d625699a4b247faf628ea9ab1db228674491767b417f9e1/setuptools-84.2.1.tar.gz",
+   "sha256": "3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc"
+  },
+  {
+   "name": "pytest",
+   "version": "9.2.0",
+   "url": "https://files.pythonhosted.org/packages/79/42/bb4641652e58dedeac2ec51abc1f8cae4fee4ec63899a0999016229a0f2a/pytest-9.2.0.tar.gz",
+   "sha256": "97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b"
+  },
+  {
+   "name": "tornado",
+   "version": "6.6.2",
+   "url": "https://files.pythonhosted.org/packages/d9/6b/2d39e2981c79955ae24297126a381653932c737d67fb9344759798a1fe50/tornado-6.6.2.tar.gz",
+   "sha256": "1e33a35c0c4add27f741305ba03a8730db5d15d2198c7bb85101843822bd1595"
+  },
+  {
+   "name": "twisted",
+   "version": "26.10.0",
+   "url": "https://files.pythonhosted.org/packages/fe/31/a5f99ae7f1550914b0702b8f78118d95a79da20525d26fbc1b2ab42bc8ae/twisted-26.10.0.tar.gz",
+   "sha256": "5f0355403e507fc23ceea85e9dbb4bc59335aabde41dd324e8b8cea180dd38de"
+  },
+  {
+   "name": "aiohttp",
+   "version": "3.14.5",
+   "url": "https://files.pythonhosted.org/packages/6c/4c/bdccd81e9ee225b69c60e7766c9a5b05364f118f4d383713b89a682d772d/aiohttp-3.14.5.tar.gz",
+   "sha256": "5558a7f5a05af9ecf744af91e5baefc436f93c9333e656c27ec253f9a6bbe178"
+  },
+  {
+   "name": "jinja2",
+   "version": "3.1.6",
+   "url": "https://files.pythonhosted.org/packages/df/bf/f7da0350254c0ed7c72f3e33cef02e048281fec7ecec5f032d4aac52226b/jinja2-3.1.6.tar.gz",
+   "sha256": "0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d"
+  },
+  {
+   "name": "werkzeug",
+   "version": "3.1.9",
+   "url": "https://files.pythonhosted.org/packages/a4/34/4dd12fc8bb7d61c91467ec3efe415ffa7d5456f799954b40c5bbaeae470e/werkzeug-3.1.9.tar.gz",
+   "sha256": "55ca7c70a75689be937aa27f8ff4b018f06ff4838fc73045560bf0f5a1291060"
+  },
+  {
+   "name": "click",
+   "version": "8.5.1",
+   "url": "https://files.pythonhosted.org/packages/45/37/edbf1b0707709013c0cf2e8317e03d97ed29bf4cac709fe328904ae92a38/click-8.5.1.tar.gz",
+   "sha256": "9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4"
+  },
+  {
+   "name": "rich",
+   "version": "15.0.0",
+   "url": "https://files.pythonhosted.org/packages/c0/8f/0722ca900cc807c13a6a0c696dacf35430f72e0ec571c4275d2371fca3e9/rich-15.0.0.tar.gz",
+   "sha256": "edd07a4824c6b40189fb7ac9bc4c52536e9780fbbfbddf6f1e2502c31b068c36"
+  },
+  {
+   "name": "pygments",
+   "version": "2.21.0",
+   "url": "https://files.pythonhosted.org/packages/49/2e/ced460408999b33da6b31b0021b0f37d329e202d4169aeb164493778f25b/pygments-2.21.0.tar.gz",
+   "sha256": "610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c"
+  },
+  {
+   "name": "docutils",
+   "version": "0.23.2",
+   "url": "https://files.pythonhosted.org/packages/7b/23/ea3a45c92502f5ce03735e02bbd9ce2f140817a0768f728cfa7307f7acc5/docutils-0.23.2.tar.gz",
+   "sha256": "fec9e0c783ddf63dd47727924e28382f5ba2ceae089eb68f150781cd8c4a8bee"
+  },
+  {
+   "name": "sphinx",
+   "version": "9.2.0",
+   "url": "https://files.pythonhosted.org/packages/64/d4/413466f0be8b1cb0e3e43893a148b96d7462d0923d82b4166b21afc5f30c/sphinx-9.2.0.tar.gz",
+   "sha256": "90470459f3cab15d9dfed146c71cf77694b0445df17b2e0e69059cb9f7fc9ee4"
+  },
+  {
+   "name": "mypy",
+   "version": "2.5.0",
+   "url": "https://files.pythonhosted.org/packages/ff/85/13e41bf81822685e87e4093e08a810504e22e15c6f9a4c3fe24cd95b264b/mypy-2.5.0.tar.gz",
+   "sha256": "98b7f06ae06aa27862e051eb6ac72292f23f6dc2db0a38086febec62d4256ad6"
+  },
+  {
+   "name": "black",
+   "version": "26.12.0",
+   "url": "https://files.pythonhosted.org/packages/ae/75/6e8df782e8cb88333caac12ec491cd45e350acb6829d6287015fa0f2257e/black-26.12.0.tar.gz",
+   "sha256": "2b60cd9e63f3d3e792766392fcefc6319a5d061d087a923e4d794df908c53824"
+  },
+  {
+   "name": "pylint",
+   "version": "4.2.0",
+   "url": "https://files.pythonhosted.org/packages/30/5e/5a1e8c476c1a5905cbd7bc19057e1e21bab8d24dc3e6379538ad77351728/pylint-4.2.0.tar.gz",
+   "sha256": "6549f5534b6236aaa0848657a049b1a87cf95613f2bc7927aeb8301f744307d2"
+  },
+  {
+   "name": "astroid",
+   "version": "4.4.2",
+   "url": "https://files.pythonhosted.org/packages/29/c5/305d7512148b4d40b012a34edd6d448e27532bc2070d206ef0d1b503b574/astroid-4.4.2.tar.gz",
+   "sha256": "9766f4ee4294b678dc73455546fc9a6ee403d711629a7a324dd77d61fef12dbe"
+  },
+  {
+   "name": "ipython",
+   "version": "9.19.1",
+   "url": "https://files.pythonhosted.org/packages/00/7e/26321a87b91702b94b62a8d90acdbff90d7d928e0216457c24a30dc25b86/ipython-9.19.1.tar.gz",
+   "sha256": "8d717edbe293adcb1b9fdeaad7ccfb1573f62d91bc10f0ae62604dbf31e6acac"
+  },
+  {
+   "name": "jupyter-client",
+   "version": "8.10.0",
+   "url": "https://files.pythonhosted.org/packages/c5/2a/906772148a06e48885039e0250c340b770a55bbf37b08d6ee0449df369c3/jupyter_client-8.10.0.tar.gz",
+   "sha256": "9f7116294dca55f1785be880057d44544db9b1567718d92cb33c58886afb9497"
+  },
+  {
+   "name": "notebook",
+   "version": "7.7.0",
+   "url": "https://files.pythonhosted.org/packages/7b/9f/ec80c46686bb47e0ac68a9335aa0b71cd8094525382d170ba5b5b021a0fe/notebook-7.7.0.tar.gz",
+   "sha256": "1d513b067d791010419cf343582ce7cb6e45a1555fc9fc7786286ebe3e83cb73"
+  },
+  {
+   "name": "celery",
+   "version": "5.7.0",
+   "url": "https://files.pythonhosted.org/packages/ef/f7/166bfd22cbd0dd4f77715ddd207881c1332cd1f304d79b1a123aff7cdf10/celery-5.7.0.tar.gz",
+   "sha256": "6a5dfcf6662287204f009a02002b9e66c83d4105e47ebabdc7079108772fc6f0"
+  },
+  {
+   "name": "ansible-core",
+   "version": "2.22.1",
+   "url": "https://files.pythonhosted.org/packages/a0/ab/738458619153c2bd32a8d1c6da68530c1092151a3016f0879ea34998644a/ansible_core-2.22.1.tar.gz",
+   "sha256": "6e6d1a811f23e811b3279ffc18d856a885647402f60d342276885ba9d5e70475"
+  },
+  {
+   "name": "salt",
+   "version": "3008.6",
+   "url": "https://files.pythonhosted.org/packages/17/b1/247d787097ba23956097e715cdbe3736f9baa9dc300b8f72fc22dd73adff/salt-3008.6.tar.gz",
+   "sha256": "3b26016f30403f2f9cd6b79f67983e908cba8958e7ecca1c037fde1299e6f26f"
+  },
+  {
+   "name": "boto3",
+   "version": "1.45.5",
+   "url": "https://files.pythonhosted.org/packages/f7/ae/01dca337a56d8bd987b0c72e44774ab2614f00fb0cbb69f7feacefee9973/boto3-1.45.5.tar.gz",
+   "sha256": "f1f254d8a83fcc177244188361172ebfc33a6de4b033523b9a233f8f73a722b8"
+  },
+  {
+   "name": "botocore",
+   "version": "1.45.5",
+   "url": "https://files.pythonhosted.org/packages/e9/a6/de068054acb85dde1cdc80ca92925be9d94ebcb73bb3f70059e63885f8b0/botocore-1.45.5.tar.gz",
+   "sha256": "7f9ce313e76d13cd78b6f32ad4de12e8e4e9d025f31c29df97dfd12ee688bda9"
+  },
+  {
+   "name": "pillow",
+   "version": "13.0.0",
+   "url": "https://files.pythonhosted.org/packages/ce/a4/9cc30690a394a8305e8be4c9036aa16d0dfddadd09079860b582f562496d/pillow-13.0.0.tar.gz",
+   "sha256": "cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510"
+  },
+  {
+   "name": "nltk",
+   "version": "3.10.4",
+   "url": "https://files.pythonhosted.org/packages/3a/cb/bbaa9be58e95d21729c6b9194376610230e0755f6de0bf38b6acc0dce079/nltk-3.10.4.tar.gz",
+   "sha256": "44679f4e9220abfd496d2c8cdb22f8425ccbe557604f9aa5cacb1c44003dabc1"
+  },
+  {
+   "name": "scrapy",
+   "version": "2.20.0",
+   "url": "https://files.pythonhosted.org/packages/1f/8a/361c59bf1ca22f4be27a034181663ab1b200f620707e662e72b73d893d46/scrapy-2.20.0.tar.gz",
+   "sha256": "27af677573787a15800332f1998b3e05c48eb06f0e02c1702542e71ccd327b1a"
+  },
+  {
+   "name": "beautifulsoup4",
+   "version": "4.15.0",
+   "url": "https://files.pythonhosted.org/packages/43/65/318323f98dbee45d42dff61d8f047181bc6f2268a9068cfad035a46be5af/beautifulsoup4-4.15.0.tar.gz",
+   "sha256": "288e3ca7d54b06f2ac191970bc275c1939cb46d450b255bf6718b04aa37ab4f7"
+  },
+  {
+   "name": "pyyaml",
+   "version": "6.0.5",
+   "url": "https://files.pythonhosted.org/packages/e8/84/61687654a726c5a28b92f74c70745ee9bf769167e0222135399fe183abbe/pyyaml-6.0.5.tar.gz",
+   "sha256": "0a4ff1cc504d5eb9d6b29df2b701379809d9a98a6d30c09a0ae135feb9b3b5f4"
+  },
+  {
+   "name": "attrs",
+   "version": "26.1.0",
+   "url": "https://files.pythonhosted.org/packages/9a/8e/82a0fe20a541c03148528be8cac2408564a6c9a0cc7e9171802bc1d26985/attrs-26.1.0.tar.gz",
+   "sha256": "d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32"
+  },
+  {
+   "name": "hypothesis",
+   "version": "6.177.1",
+   "url": "https://files.pythonhosted.org/packages/5d/5b/57425c671965a1f4e599be2d2df4dde47fcfb0b7cc957acb0ea42d49f69a/hypothesis-6.177.1.tar.gz",
+   "sha256": "5f77c923efcdcf832dfd61a952261052a248fa82b7c32cf39b975841c3f8881b"
+  },
+  {
+   "name": "fastapi",
+   "version": "0.168.3",
+   "url": "https://files.pythonhosted.org/packages/10/90/26e35edac22d795c259f9c54dc97c28a08b53ec03c35225bfc5426974341/fastapi-0.168.3.tar.gz",
+   "sha256": "cf94ae7ed632d1aefcd67c57367eef87550e553be913298775648f731fcc6c02"
+  },
+  {
+   "name": "starlette",
+   "version": "1.11.2",
+   "url": "https://files.pythonhosted.org/packages/91/87/250059077b15ef8892c054aa12a5cf4c7dc9e546c5d91bc07ccfb04c6e56/starlette-1.11.2.tar.gz",
+   "sha256": "1b1fea89bb142be4c71d5f5570ad4f113a418c5909c5bb351a69a041a4cd89dc"
+  },
+  {
+   "name": "httpx",
+   "version": "0.29.0",
+   "url": "https://files.pythonhosted.org/packages/9a/d5/b4d2c4d397b7c0222635cd069098f232fb5cba31f6749e77b339e263b52c/httpx-0.29.0.tar.gz",
+   "sha256": "700928ee6c1f4213795e67c47eba8f8553639069fea89199f71d654e38edc593"
+  },
+  {
+   "name": "pydantic",
+   "version": "2.14.4",
+   "url": "https://files.pythonhosted.org/packages/8e/25/3ec212432a6031b65f043eaca9c820ddf87c0d0aa330023e64f79fcb5db6/pydantic-2.14.4.tar.gz",
+   "sha256": "7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba"
+  },
+  {
+   "name": "poetry-core",
+   "version": "2.5.0",
+   "url": "https://files.pythonhosted.org/packages/42/b5/50f1fda26c4fe5b1d6ce5cdf0391bdfa1ca12fdcb8ad68344d5cf678fc90/poetry_core-2.5.0.tar.gz",
+   "sha256": "81d04c9253b19d0604718268d781867c8f7b2128e5b25bbf1e84141eec6b89c4"
+  },
+  {
+   "name": "mako",
+   "version": "1.4.3",
+   "url": "https://files.pythonhosted.org/packages/5a/09/e07c4b5579a79f4b16f8d4f29f6c54514ac787c4ad506b8c4f28a0e6b0bf/mako-1.4.3.tar.gz",
+   "sha256": "cd6537fe88d5fec315c55c2f8529bc4ce7a9a352ad7db3eeaa6a66e2dd4ec37a"
+  },
+  {
+   "name": "babel",
+   "version": "2.19.0",
+   "url": "https://files.pythonhosted.org/packages/32/44/744169ce3677a541439bc9506ef08bd85674e9d6e3895ebe5a87ff65fb7a/babel-2.19.0.tar.gz",
+   "sha256": "fddd2cbbbac7c299af3c2880be23609c331bd94f0912baca6cb0abfe054dfc27"
+  },
+  {
+   "name": "paramiko",
+   "version": "5.1.0",
+   "url": "https://files.pythonhosted.org/packages/76/cb/b1fde76618d84b1acf54d3d03d2b833ba5878afd12b9899346cc080f209d/paramiko-5.1.0.tar.gz",
+   "sha256": "239b5f9b2a53006cd54f83cf8495ee742083708ead947882c8dd2786de79f39b"
+  },
+  {
+   "name": "fabric",
+   "version": "3.2.3",
+   "url": "https://files.pythonhosted.org/packages/e3/7e/29cd6237c3b7ce79c3ca945eb99ab5affd101db54b2f7a78dde0cfa19fd4/fabric-3.2.3.tar.gz",
+   "sha256": "dcbd2c47ad87688facaef5cc11aab6d1ec9ed05645fed97a5de7204d5d17cc44"
+  },
+  {
+   "name": "dask",
+   "version": "2026.11.0",
+   "url": "https://files.pythonhosted.org/packages/49/6b/417e5397929c0b798bc006021d0996291d7bfc141228248b86c2cee8074f/dask-2026.11.0.tar.gz",
+   "sha256": "75448e361e733aff98a57e2075a2a2398329c60eb6c567a3aa35de91970f1c7e"
+  },
+  {
+   "name": "xarray",
+   "version": "2026.12.0",
+   "url": "https://files.pythonhosted.org/packages/a2/b7/ab70e74ea8f2f54e3234b0cd55da6d08c7a9fc631bca6af16dd4650819b1/xarray-2026.12.0.tar.gz",
+   "sha256": "1daa1b3e66faf64499048192d11c5e636e76c20ffa396ff25d9cad93232a3e89"
+  },
+  {
+   "name": "statsmodels",
+   "version": "0.15.0",
+   "url": "https://files.pythonhosted.org/packages/a8/1f/a3cbf6ed7cf6286afec694bfef561f3e51483197716717fb8476f1f0c50e/statsmodels-0.15.0.tar.gz",
+   "sha256": "5d257fe58d0772bc46a557880ca78e2a8e07fec7bfd9d11074aef8e33e1aecbc"
+  }
+ ],
+ "new": [
+  {
+   "name": "bokeh",
+   "version": "3.10.2",
+   "url": "https://files.pythonhosted.org/packages/00/9f/76e8aaa9517278879568d568a58a4437a2eeddb88681382922c262c55acd/bokeh-3.10.2.tar.gz",
+   "sha256": "d9fba1004fae149c6e6d54ba37410e52b8d4622ed5c6dad2220afa1b61362de0"
+  },
+  {
+   "name": "trio",
+   "version": "0.35.0",
+   "url": "https://files.pythonhosted.org/packages/9c/e2/1db4e79abb730bbf048c1024a622b0e1e895f5b0e18c59f3f6b3e4b296ef/trio-0.35.0.tar.gz",
+   "sha256": "7efb295c78a0ecd1235c5759e620b5da564ca80d2efcb0055423588547248b96"
+  },
+  {
+   "name": "pyramid",
+   "version": "2.1",
+   "url": "https://files.pythonhosted.org/packages/7e/f3/05b49d8bbc6f4592f8820d9e306e20b0b4c266171f3455c737c49b4a7338/pyramid-2.1.tar.gz",
+   "sha256": "5a24bc1b5f9e0f0d1c0b6ddd1111e84c15dac44a07e3c1d24e74dd9bb4fc22eb"
+  },
+  {
+   "name": "luigi",
+   "version": "3.8.1",
+   "url": "https://files.pythonhosted.org/packages/ea/b1/7f3f0fed25ce71c0691336b1695d42794fdbc2ef6476f4d40198a67cc592/luigi-3.8.1.tar.gz",
+   "sha256": "2fa5eb5d3474e495de09bd964f502936c08f8b1eb6e0f3ca3c8a69116c38d0c3"
+  },
+  {
+   "name": "mercurial",
+   "version": "7.2.6",
+   "url": "https://files.pythonhosted.org/packages/78/12/fbc9bb3d7d25ca46ff65fd53e32ef994e48bede525966214b4669f654de5/mercurial-7.2.6.tar.gz",
+   "sha256": "925cae0dda1a97406ef999e53c92a1d18ef375add42e2d35415bf48115a31799"
+  },
+  {
+   "name": "cherrypy",
+   "version": "18.10.0",
+   "url": "https://files.pythonhosted.org/packages/93/e8/2f7ef142d1962d08a8885c4c9942212abecad6a80ccdd1620fd1f5c993fd/cherrypy-18.10.0.tar.gz",
+   "sha256": "6c70e78ee11300e8b21c0767c542ae6b102a49cac5cfd4e3e313d7bb907c5891"
+  },
+  {
+   "name": "peewee",
+   "version": "4.5.3",
+   "url": "https://files.pythonhosted.org/packages/6f/85/8142c26b9942e2993fdcd9163089a8531ac255aecef1ca4cc1b611e8d193/peewee-4.5.3.tar.gz",
+   "sha256": "434576afaf806428a01f84af74c42fde59372c4f6a6eba26d9b5372113344a8a"
+  },
+  {
+   "name": "zope.interface",
+   "version": "8.7",
+   "url": "https://files.pythonhosted.org/packages/de/ff/a1f0021a26033da0df223fd05a7455d6d2881b67daf2c6dc897b4fe0a427/zope_interface-8.7.tar.gz",
+   "sha256": "0b47b62e8d0d99b24bcdd32f4f2120425e5019c3bee2ad69a0e1d75737487a96"
+  },
+  {
+   "name": "kombu",
+   "version": "5.7.0",
+   "url": "https://files.pythonhosted.org/packages/57/31/3e632ebce43c684dcc6eead4660b33307e6153be87e33c14e1ed9875deff/kombu-5.7.0.tar.gz",
+   "sha256": "31e62fdfd2381caa3422f8e02b84a491d9a2180ddda74507b57f4cb1e1c2c2c9"
+  }
+ ]
+}
