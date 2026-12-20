@@ -11,11 +11,27 @@ the agreed framing in [framework.md](framework.md).
 In progress: **counters as learnable rules** (`R_n(x) = x … x`, n <= K), developed in the
 reference implementation `experiments/rules/rules.py` (Python, full recount per step, exact
 simulated replace; plain BPE matches the C++ engine exactly). Results so far:
-`bench/results/rules_ref.txt` (RESULTS_PLACEHOLDER)
+`bench/results/rules_ref.txt` (64 KB, vocab 512, held-out bytes/token, higher = better):
+
+| | code | code, word boundaries |
+|---|---|---|
+| merges | 2.081 | 1.926 |
+| + recycling | 2.162 | 1.981 |
+| + gaps + counters, with freeze cost | 2.173 | 1.980 |
+| (ablation) + gaps + counters, no freeze cost | 1.928 | 1.669 |
+
+That run added the freeze cost only in the last config, so its other gap/counter rows scored
+arity-1 rules with a wrong cost; it was stopped before prose. The configs are fixed now (freeze
+cost always on with gaps/counters, `nofreeze` = ablation). Counters were barely learned (<= 1
+live), so 64 KB may simply have too few runs.
 
 Next steps, in order:
-1. Read the 64 KB reference results: does the freeze cost lift gaps + counters above merges +
-   recycling? If close, repeat on a second sample before deciding (64 KB is noisy).
+1. Rerun the reference with the fixed configs on the server (code and prose, with and without
+   word boundaries), e.g.
+   `MEM=4G CPUS=1 bench/run_limited.sh python experiments/rules/rules.py --corpus code --kb 64`
+   (~2 min per config at 64 KB; one process per corpus/mode can run in parallel). Question:
+   do gaps and counters, each scored with the freeze cost, beat merges + recycling? If close,
+   repeat on a second sample or larger data before deciding (64 KB is noisy).
 2. Settle the scoring in the reference: check the freeze-cost estimate against the true effect
    (simulate both ways, compare the length a few steps later); add the missing terms (edge pairs
    of counter runs, document frequency instead of min count); compare a sampled unlock

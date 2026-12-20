@@ -13,6 +13,8 @@ Every step recounts the whole parse and takes one action: add a rule, or replace
 recounted on the parse after the removal, so released occurrences are counted exactly.
 
 Score = exact token gain - freeze_weight * frozen mergeable pairs (arity-1 adds only).
+The freeze cost is part of the cost of every rule with an argument (docs/framework.md), so it is
+on whenever gaps or counters are; "nofreeze" in a config is an explicit ablation only.
 Growth phase (free slots): add the best candidate (g1), or replace k by c if
     gain(c after removing k) - cost(k) + g2' > g1      (g2' = best other add after the removal);
 full phase: replace if that net gain >= min_gain.
@@ -419,8 +421,9 @@ def main():
     ap.add_argument("--val-kb", type=int, default=64)
     ap.add_argument("--vocab", type=int, default=512)
     ap.add_argument("--configs", nargs="+",
-                    default=["merge", "merge+rec", "merge+rec+gap", "merge+rec+count", "merge+rec+gap+count",
-                             "merge+rec+gap+count+freeze"])
+                    default=["merge", "merge+rec", "merge+rec+gap", "merge+rec+count", "merge+rec+gap+count"],
+                    help="'+'-joined: merge, rec, gap, count; nofreeze = ablation without the freeze cost")
+    ap.add_argument("--freeze", type=float, default=1.0, help="freeze cost weight (1 = one token per lost merge)")
     ap.add_argument("--words", action="store_true", help="merges never cross GPT-2 word boundaries")
     ap.add_argument("--show", type=int, default=24)
     args = ap.parse_args()
@@ -433,7 +436,7 @@ def main():
         f = set(cfg.split("+"))
         t0 = time.perf_counter()
         g = Grammar(gaps="gap" in f, counters="count" in f, recycle="rec" in f, words=args.words,
-                    freeze_weight=1.0 if "freeze" in f else 0.0)
+                    freeze_weight=0.0 if "nofreeze" in f else args.freeze)
         docs = g.train([g.parse_text(train)], args.vocab)
         toks = g.encode(val)
         assert g.decode(toks) == val, "roundtrip"

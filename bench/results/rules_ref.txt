@@ -1,3 +1,7 @@
+# NOTE: run with the old config design: gap/count configs WITHOUT the freeze cost, and the
+# freeze cost only in the last config (+freeze). Only 'merge', 'merge+rec' and the '+freeze'
+# rows are valid tests; the others score arity-1 rules with a wrong cost (ablation only).
+# Stopped during prose; rerun with the fixed configs (freeze cost always on).
 code: train 64 KB, val 64 KB, vocab 512  (val bytes/token, higher = better)
 merge                          val 2.081  train 2.485  live {'merge': 256}  adds 256 replaces 0  [10s]
 merge+rec                      val 2.162  train 2.760  live {'merge': 256}  adds 256 replaces 164  [92s]
@@ -16,3 +20,4 @@ merge+rec+gap+count+freeze     val 1.980  train 2.406  live {'merge': 220, 'gap'
     ·#␣·0  s␣·  ··␣x  (␣,  ·'␣'  ↵···␣u  ·······␣x  ):␣·"""  ·FORM␣f  ·->␣·LETTER  (␣.  ↵·······␣.  ↵···␣x  ····␣x  _␣,  .␣.  ·␣E  ·␣a  s␣p  )␣·def  ·␣A  ,␣t  ·␣y  __␣__  ·␣↵···  ·<␣>  I␣AL  ·ISOLATED␣e  ,␣s  ·␣,  f␣_  ·->␣·S  8␣'  ×3  =␣,  ·␣o
 prose: train 64 KB, val 64 KB, vocab 512  (val bytes/token, higher = better)
 merge                          val 1.988  train 2.170  live {'merge': 256}  adds 256 replaces 0  [12s]
+merge+rec                      val 2.017  train 2.227  live {'merge': 256}  adds 256 replaces 56  [80s]

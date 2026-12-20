@@ -115,3 +115,7 @@ steps; these are the knobs to tune, and each should be stated as a cost in the s
   hole lengths as separate rules mostly learned function-word frames (`the ␣3 of`), not
   delimiters. Both point to the same gap: counters and gaps need to be candidates scored inside
   one action space, with their side effects in the cost, not passes bolted on.
+- Reference implementation (`experiments/rules/`): scored without the freeze cost, gaps and
+  counters make the result 10–16% worse; with it they are at least neutral. So the freeze cost is
+  not an optional extra but part of the cost of every rule with an argument, and comparisons of
+  action types must always include it.
