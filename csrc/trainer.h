@@ -1,0 +1,166 @@
+// Incremental BPE trainer with token recycling.
+//
+// The corpus is a set of documents stored as one doubly linked list over flat arrays
+// ("slots"). Pair counts are maintained incrementally: every edit of the sequence
+// subtracts the contribution of the affected stretch, applies the change, and adds the
+// contribution back. Counts are exact: a run of L identical tokens a contributes
+// floor(L/2) to count(a, a), which is the number of merges greedy left-to-right
+// replacement performs. Hence every op changes the encoding length by exactly the
+// predicted amount, which the trainer asserts.
+//
+// With gaps enabled, skip-pairs (a, _, b) are counted as well and can become template tokens
+// (GAP ops). A slot then holds a unit: a token plus, for templates, the slot of the unit in its
+// hole (child_), which is no longer part of the list. Skip-pair counts include overlapping
+// occurrences, so for GAP ops the length change is only bounded, not predicted exactly.
+//
+// See docs/algorithm.md for the decision rule.
+#pragma once
+
+#include <array>
+#include <functional>
+#include <queue>
+#include <unordered_map>
+
+#include "common.h"
+
+namespace pbpe {
+
+struct TrainConfig {
+    int vocab_size = 1024;         // live tokens at the end, including the 256 bytes
+    bool recycle = true;           // allow deleting tokens to reuse their vocab slot
+    cnt_t min_pair_count = 2;      // don't create tokens for pairs rarer than this
+    cnt_t min_recycle_gain = 1;    // a recycle must shorten the encoding by at least this
+    int64_t max_ops = -1;          // hard cap on the number of ops (-1: none)
+    // Gap tokens (Trainer built with gaps=true). A gap merge freezes the unit in its hole, which
+    // blocks later merges, so gaps can be held back until the vocab has grown (gap_after live
+    // tokens) and their counts discounted (gap_scale) when competing with pair merges.
+    int gap_after = 0;
+    double gap_scale = 1.0;
+};
+
+struct StepInfo {
+    cnt_t length;  // weighted encoding length after the op
+    int32_t live;  // live tokens after the op (incl. bytes)
+};
+
+class Trainer {
+public:
+    // docs: raw bytes; weights: per-document multiplicity (empty = all 1);
+    // gaps: also learn 1-gap template tokens (incompatible with recycling).
+    explicit Trainer(const std::vector<std::string>& docs, const std::vector<int64_t>& weights = {},
+                     bool gaps = false);
+
+    // Train until the vocab is full and no recycle helps (or max_ops is hit).
+    // cb is called after every op; throwing from it aborts training (state stays consistent).
+    void train(const TrainConfig& cfg, const std::function<void(const Op&, const StepInfo&)>& cb = {});
+
+    // Primitive ops (also used by tests).
+    tok_t merge(tok_t a, tok_t b);
+    tok_t gap_merge(tok_t a, tok_t b);
+    void remove_token(tok_t k);
+
+    const std::vector<Op>& ops() const { return ops_; }
+    const std::vector<StepInfo>& steps() const { return steps_; }
+    cnt_t length() const { return total_len_; }
+    int live_tokens() const { return live_; }
+    bool is_alive(tok_t t) const { return t >= 0 && t < num_tokens() && alive_[t]; }
+    int num_tokens() const { return int(rule_.size()); }
+    std::array<tok_t, 2> rule(tok_t t) const { return rule_.at(t); }
+    cnt_t pair_count(tok_t a, tok_t b) const;
+    cnt_t gap_count(tok_t a, tok_t b) const;
+    int arity(tok_t t) const { return arity_.at(t); }
+    bool gaps() const { return gaps_; }
+    cnt_t token_count(tok_t t) const { return tcount_.at(t); }
+    std::string token_bytes(tok_t t) const;
+    std::vector<tok_t> expansion(tok_t t) const { return flat_.at(t); }
+    std::vector<std::vector<tok_t>> sequences() const;
+
+    // Recount everything from scratch and compare with the incremental state. Throws on mismatch.
+    void verify() const;
+
+private:
+    struct PairInfo {
+        cnt_t count = 0;
+        std::vector<slot_t> pos;  // left slots of adjacencies (lazy: may be stale)
+        uint32_t mark = 0;        // dirty-list epoch
+    };
+    using HeapEntry = std::pair<cnt_t, uint64_t>;
+
+    // --- sequence ---
+    std::vector<tok_t> sym_;
+    std::vector<slot_t> prv_, nxt_;
+    std::vector<uint32_t> off_;   // byte offset of the token start within its document
+    std::vector<int32_t> wgt_;
+    std::vector<uint32_t> newmark_;
+    std::vector<slot_t> child_;   // unit in the hole of a template token (-1: none)
+    std::vector<slot_t> heads_;
+    uint32_t edit_epoch_ = 0;
+    cnt_t total_len_ = 0;
+
+    // --- tokens ---
+    std::vector<std::array<tok_t, 2>> rule_;
+    std::vector<uint8_t> alive_;
+    std::vector<cnt_t> tcount_;
+    std::vector<uint32_t> blen_;   // bytes of the token itself (templates: without the hole)
+    std::vector<uint8_t> arity_;   // 1 for templates
+    std::vector<uint8_t> is_gap_;  // created by a GAP op
+    std::vector<std::vector<tok_t>> flat_;     // current expansion of a live token into live tokens
+    std::vector<std::vector<tok_t>> livepar_;  // live tokens whose flat_ contains this token (lazy)
+    std::vector<std::vector<slot_t>> tokpos_;  // slots holding this token (lazy), non-byte tokens only
+    std::vector<uint32_t> tokmark_;
+    uint32_t tok_epoch_ = 0;
+    int live_ = kNumBytes;
+    bool gaps_ = false;
+    cnt_t min_pair_count_ = 2;  // threshold the extension heap was built with
+
+    // --- pairs ---
+    std::unordered_map<uint64_t, PairInfo> pairs_;
+    std::priority_queue<HeapEntry> pheap_;  // adjacent pairs
+    std::priority_queue<HeapEntry> gheap_;  // skip-pairs (gap candidates)
+    std::vector<std::priority_queue<HeapEntry>> lheap_, rheap_;  // pairs (k, x) / (x, k) per token
+
+    // --- recycling candidates ---
+    std::priority_queue<std::pair<cnt_t, tok_t>, std::vector<std::pair<cnt_t, tok_t>>,
+                        std::greater<std::pair<cnt_t, tok_t>>> cost_heap_;  // min deletion cost
+    std::priority_queue<std::pair<cnt_t, tok_t>> inv_heap_;                 // max "extend" net gain
+
+    // --- dirty tracking (flushed after each op) ---
+    std::vector<uint64_t> dirty_pairs_;
+    uint32_t pair_epoch_ = 1;
+    std::vector<tok_t> dirty_toks_;
+    std::vector<uint32_t> dirtytok_mark_;
+    uint32_t dirtytok_epoch_ = 1;
+
+    // --- ops ---
+    std::vector<Op> ops_;
+    std::vector<StepInfo> steps_;
+
+    // scratch
+    std::vector<slot_t> scratch_old_, scratch_new_;
+    std::vector<tok_t> scratch_toks_;
+
+    tok_t new_token(tok_t a, tok_t b, bool gap);
+    bool pair_ok(tok_t a, tok_t b) const { return arity_[a] + arity_[b] <= 1; }
+    bool gap_ok(tok_t a, tok_t b) const { return arity_[a] == 0 && arity_[b] == 0; }
+    void stretch(slot_t first, slot_t last, slot_t& s, slot_t& e) const;
+    void gap_replace(slot_t p, tok_t z);
+    void serialize(slot_t x, std::vector<tok_t>& out) const;
+    slot_t alloc_slot();
+    slot_t run_start(slot_t x) const;
+    slot_t run_end(slot_t x) const;
+    void contrib(slot_t s, slot_t e, int sign, int push_mode);
+    void add_pair(uint64_t key, cnt_t delta);
+    void add_tok(tok_t t, cnt_t delta);
+    void replace(slot_t first, slot_t last, const tok_t* ns, int n);
+    void flush();
+    cnt_t count_of(uint64_t key) const;
+    bool heap_top(std::priority_queue<HeapEntry>& h, uint64_t& key, cnt_t& c);
+    cnt_t deletion_cost(tok_t k) const;
+    bool best_extension(tok_t k, cnt_t& net, uint64_t& key);
+    cnt_t net_gain(tok_t k, uint64_t key, cnt_t g) const;
+    bool cheapest_tokens(tok_t out[2], int& n);
+    bool top_extension(tok_t& k, cnt_t& net, uint64_t& key);
+    void record(const Op& op);
+};
+
+}  // namespace pbpe

@@ -1,0 +1,117 @@
+# Algorithm
+
+PrunedBPE is byte-level BPE where a learned token can be **recycled**: deleted (its
+occurrences are expanded back into the parts it was made of) so that its vocab slot can hold
+a more useful token. The objective is the usual one, the length of the encoded training corpus
+at a fixed vocab size, but unlike BPE the vocabulary is not frozen once a token is created.
+
+## Operations
+
+Training produces an op log; everything else (the vocabulary, encoding) is derived from it.
+
+| op | effect on the corpus |
+|---|---|
+| `MERGE a b -> z` | every non-overlapping adjacent `a b` (greedy, left to right) becomes `z`; `z` is a fresh id |
+| `DELETE k` | every remaining `k` is replaced by its *expansion*: its two parts, with parts that were deleted earlier expanded recursively |
+
+Internal ids are never reused: a recycle is `MERGE a b -> z` followed by `DELETE k`, and costs
+no vocab slot because one token appears and one disappears. The exported vocabulary numbers
+the surviving tokens consecutively (bytes `0..255`, then learned tokens in creation order).
+
+## Counting
+
+The corpus is a doubly linked list over flat arrays. For every pair we keep an exact count and
+a lazy list of positions; for every token a count and a lazy list of positions.
+
+Exact means: `count(a, b)` is the number of merges `MERGE a b` would perform. For `a != b` that is
+the number of adjacencies; for a run of `L` identical tokens it is `floor(L/2)`. Every edit
+(merge of one occurrence, expansion of one occurrence) is a local *replace segment* operation:
+
+1. extend the segment to the surrounding runs, subtract that stretch's contribution,
+2. rewrite the segment,
+3. add the stretch's contribution back, recording positions of adjacencies that are new.
+
+Because counts are exact, the change in corpus length of every op is known before it is
+applied, and the trainer asserts that the prediction holds. Pair-count maxima come from lazy
+max-heaps (an entry is pushed whenever a count changes; stale entries are skipped on pop).
+
+## Choosing the next op
+
+Let `g(P)` be the count of pair `P`, `P1`/`P2` the best and second-best pair, and for a learned
+token `k` with expansion length `len(k)`:
+
+* deleting `k` costs `c(k) = (len(k) - 1) * count(k)` extra tokens;
+* recycling `k` into `P` has net gain `net(k, P) = g(P) - (len(k) - 1) * (count(k) - m * g(P))`,
+  where `m` is how often `k` occurs in `P` (occurrences swallowed by the merge are not expanded).
+
+**Vocab full.** Spending a slot is impossible, so the only moves are recycles; take the one
+with the largest `net`, as long as `net >= min_recycle_gain`. Every such op strictly shortens
+the corpus, so this phase terminates.
+
+**Vocab not full.** Compare two ways of spending one slot:
+
+* new token `P1`: gain `g(P1)`;
+* recycle `k` into `P`, then use the slot for the best remaining pair: gain `net(k, P) + g(best pair != P)`.
+
+Recycle if that is larger. For `P != P1` this is simply `net > 0`. For `P = P1` it means
+`g(P2) > c(k)`: `k` is worth less than the token the freed slot buys. (Recycling first is not
+free: it uses up the best pair at a discount.)
+
+Candidates are found without scanning the vocabulary:
+
+* *replace*: the token with the smallest `c(k)` (min-heap), recycled into `P1` (or `P2` if `k`
+  is part of `P1`);
+* *extend*: recycle `k` into its most frequent left or right neighbour pair, i.e. turn `th` into
+  `the` and expand the remaining `th`s. Per-token heaps give each token's best neighbour pair,
+  and a heap over tokens gives the best extension overall.
+
+Every pair a token is created from must have count `>= min_count`, recycled or not. Without
+that, extensions memorize long unique strings one byte at a time (each step saves a token).
+
+## Encoding
+
+Encoding replays the op log on the input. Naively that costs `O(ops * n)`; instead a min-heap
+holds pending events keyed by `(op index, byte offset)`:
+
+* an adjacency `a b` created at time `t` schedules the first `MERGE a b` with index `> t`;
+* an occurrence of a token that is deleted later schedules that `DELETE`.
+
+Events are validated when popped. Within one op, events run left to right, which reproduces
+greedy run handling. The result equals what training did to the same text (tested), in
+`O(n log n)` independent of vocab size.
+
+## Gap tokens (experimental)
+
+With `gaps=True` the trainer also counts **skip-pairs** `(a, _, b)` over three consecutive units
+and may perform a `GAP a b -> z` op: every `a x b` becomes the unit `z(x)`. `z` is a *template*
+`a␣b` (arity 1), and the unit `x` sits in its hole. A unit is a token plus, for templates,
+the unit in its hole. Encodings are trees written in prefix order, so `z(x)` is `z` followed by
+the tokens of `x`. `a x b` → `z x` saves one token per occurrence, like a pair merge, so both
+kinds of candidate compete on counts.
+
+* **Hole = exactly one unit.** The unit in a hole is frozen: it has no neighbours, so it never
+  merges again. Content becomes bracketable only once it has merged into a single token.
+* **Templates combine with pairs:** `f` + `(␣)` gives `f(␣)`. Arity stays <= 1: a merge that would
+  give a token two holes is not a candidate.
+* **Fixpoint:** a gap op is applied repeatedly at the leftmost occurrence until none is left,
+  including occurrences it creates itself. One `(␣)` token therefore collapses any nesting:
+  `((x))` → `z z x`. The encoder schedules gap events with rank `>= t` (instead of `> t`) to
+  reproduce this.
+* **Counts:** skip-pair counts include overlapping occurrences (`a a b b`), so for gap ops the
+  length change is only bounded, not predicted exactly. Pair counts stay exact.
+* **Decoding:** a template emits its prefix and leaves its suffix pending; a plain token completes
+  the unit and closes all pending holes of the chain.
+* **Not combined with recycling (yet).** On unseen input a deleted token could sit in a hole,
+  and expanding it would put several units there.
+
+**Myopia, and `gap_after`.** A gap merge and a pair merge both save one token now, but the gap
+also freezes its middle unit and so blocks future merges. Greedy counting cannot see that.
+Gaps allowed from the start pick byte-level patterns (` ␣ ` inside indentation, `obje␣t`) and
+make held-out compression of code 42% *worse*. Letting gaps compete only once the vocab is 90%
+full (the default) turns this into a gain, because units are then mostly words and identifiers.
+
+## File format
+
+JSON: `{"format": "prunedbpe", "version": 1, "meta": {...}, "ops": [[a, b], [k], [a, b, "gap"], ...]}`,
+where `[a, b]` is a merge and `[a, b, "gap"]` a gap merge (ids assigned consecutively from 256 in
+op order), and `[k]` a deletion, all in internal ids.

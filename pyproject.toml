@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64", "pybind11>=2.12"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prunedbpe"
+version = "0.1.0"
+description = "Byte-level BPE with token recycling"
+readme = "readme.md"
+requires-python = ">=3.9"
+authors = [{ name = "Andreas Faust" }]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest"]
+bench = ["tokenizers", "pyarrow", "huggingface_hub"]
+
+[tool.setuptools]
+package-dir = { "" = "python" }
+packages = ["prunedbpe"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

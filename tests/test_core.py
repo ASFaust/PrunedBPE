@@ -1,0 +1,174 @@
+import pickle
+import random
+
+import pytest
+
+from prunedbpe import Tokenizer, _core
+
+
+def random_docs(seed, n_docs=6, alphabet=b"ab c", max_len=300):
+    rng = random.Random(seed)
+    docs = []
+    for _ in range(n_docs):
+        n = rng.randint(0, max_len)
+        # mix of random symbols and repeated chunks, so that runs and long repeats occur
+        out = bytearray()
+        while len(out) < n:
+            if rng.random() < 0.3 and out:
+                s = rng.randrange(len(out))
+                out += out[s:s + rng.randint(1, 20)]
+            else:
+                out += bytes([rng.choice(alphabet)]) * rng.choice([1, 1, 1, 2, 3, 7])
+        docs.append(bytes(out[:n]))
+    return docs
+
+
+# ---------------------------------------------------------------- reference plain BPE
+def ref_count(seqs, weights):
+    counts = {}
+    for seq, w in zip(seqs, weights):
+        i = 0
+        while i < len(seq) - 1:
+            a, b = seq[i], seq[i + 1]
+            if a == b:  # run: floor(L/2) non-overlapping pairs
+                j = i
+                while j < len(seq) and seq[j] == a:
+                    j += 1
+                if (j - i) // 2:
+                    counts[(a, a)] = counts.get((a, a), 0) + w * ((j - i) // 2)
+                i = j - 1
+                continue
+            counts[(a, b)] = counts.get((a, b), 0) + w
+            i += 1
+    return counts
+
+
+def ref_merge(seq, a, b, z):
+    out, i = [], 0
+    while i < len(seq):
+        if i + 1 < len(seq) and seq[i] == a and seq[i + 1] == b:
+            out.append(z)
+            i += 2
+        else:
+            out.append(seq[i])
+            i += 1
+    return out
+
+
+def ref_bpe(docs, weights, vocab_size, min_count):
+    seqs = [list(d) for d in docs]
+    ops, z = [], 256
+    while z < vocab_size:
+        counts = ref_count(seqs, weights)
+        if not counts:
+            break
+        # the C++ heap breaks ties by the larger (a, b) key
+        (a, b), c = max(counts.items(), key=lambda kv: (kv[1], kv[0]))
+        if c < min_count:
+            break
+        seqs = [ref_merge(s, a, b, z) for s in seqs]
+        ops.append((0, a, b, z))
+        z += 1
+    return ops, seqs
+
+
+@pytest.mark.parametrize("seed", range(8))
+def test_plain_bpe_matches_reference(seed):
+    docs = random_docs(seed)
+    weights = [random.Random(seed).randint(1, 3) for _ in docs]
+    t = _core.Trainer(docs, weights)
+    t.train(300, recycle=False)
+    ops, seqs = ref_bpe(docs, weights, 300, 2)
+    assert t.ops() == ops
+    assert t.sequences() == seqs
+
+
+# ---------------------------------------------------------------- incremental state
+@pytest.mark.parametrize("seed", range(12))
+@pytest.mark.parametrize("recycle", [False, True])
+def test_state_consistent_after_every_op(seed, recycle):
+    docs = random_docs(seed, alphabet=b"abcd " if seed % 2 else b"ab")
+    t = _core.Trainer(docs)
+    t.train(290, recycle=recycle, callback=lambda *a: t.verify())
+    t.verify()
+    if recycle:
+        assert any(op[0] == _core.DELETE for op in t.ops()) or seed % 2 == 0
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_merges_respect_min_count(seed):
+    docs = random_docs(seed)
+    t = _core.Trainer(docs)
+    t.train(400, min_pair_count=3)
+    lengths = [sum(map(len, docs))] + t.lengths()
+    for i, op in enumerate(t.ops()):
+        if op[0] == _core.MERGE:
+            assert lengths[i] - lengths[i + 1] >= 3
+
+
+def test_vocab_budget_and_length_monotone():
+    docs = random_docs(3, n_docs=20, max_len=2000, alphabet=b"abcdefgh ")
+    t = _core.Trainer(docs)
+    t.train(320)
+    assert t.live_tokens <= 320
+    lengths = t.lengths()
+    live = t.live_counts()
+    # recycles never make the encoding longer; full-vocab phase only recycles
+    for i in range(1, len(lengths)):
+        if live[i] == live[i - 1] + 1:
+            assert lengths[i] < lengths[i - 1]
+
+
+# ---------------------------------------------------------------- encoder
+@pytest.mark.parametrize("seed", range(12))
+def test_encoder_replays_training(seed):
+    docs = random_docs(seed, alphabet=b"abcd " if seed % 2 else b"ab")
+    t = _core.Trainer(docs)
+    t.train(300)
+    enc = _core.Encoder(t.ops())
+    for d, s in zip(docs, t.sequences()):
+        assert enc.encode_internal(d) == s
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_roundtrip_unseen_bytes(seed):
+    docs = random_docs(seed, alphabet=b"abcd ")
+    tok = Tokenizer.train(docs, 300)
+    rng = random.Random(seed)
+    for _ in range(20):
+        x = bytes(rng.choice(b"abcd \x00\xff") for _ in range(rng.randint(0, 200)))
+        ids = tok.encode(x)
+        assert tok.decode_bytes(ids) == x
+        assert all(0 <= i < tok.vocab_size for i in ids)
+
+
+def test_text_api_and_persistence(tmp_path):
+    text = "the theme of the thesis: then there were these three trees. " * 50
+    tok = Tokenizer.train([text, "naïve café ünïcödé " * 20], 300, min_count=2)
+    ids = tok.encode("the café")
+    assert tok.decode(ids) == "the café"
+    assert tok.encode_batch(["the", "café", ""]) == [tok.encode("the"), tok.encode("café"), []]
+
+    path = tmp_path / "tok.json"
+    tok.save(path)
+    tok2 = Tokenizer.load(path)
+    assert tok2.vocab() == tok.vocab()
+    assert tok2.encode(text) == tok.encode(text)
+    tok3 = pickle.loads(pickle.dumps(tok))
+    assert tok3.encode(text) == tok.encode(text)
+    assert tok3.meta == tok.meta
+
+
+def test_train_from_files_and_sampling(tmp_path):
+    p = tmp_path / "a.txt"
+    p.write_bytes(b"hello world " * 1000)
+    tok = Tokenizer.train(str(p), 280, max_bytes=5000, chunk_bytes=1000)
+    assert tok.meta["train_bytes"] == 5000
+    assert tok.decode_bytes(tok.encode(b"hello world")) == b"hello world"
+
+
+def test_invalid_op_log_rejected():
+    with pytest.raises(RuntimeError):
+        _core.Encoder([(0, 97, 98, 300)])  # ids must be consecutive from 256
+    with pytest.raises(RuntimeError):
+        _core.Encoder([(1, 97, -1, -1)])  # bytes cannot be deleted

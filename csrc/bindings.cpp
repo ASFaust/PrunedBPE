@@ -1,0 +1,106 @@
+#include <pybind11/functional.h>
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
+
+#include "encoder.h"
+#include "trainer.h"
+
+namespace py = pybind11;
+using namespace pybind11::literals;
+using namespace pbpe;
+
+using OpTuple = std::tuple<int, int, int, int>;
+
+static std::vector<Op> ops_from_py(const std::vector<OpTuple>& in) {
+    std::vector<Op> ops;
+    ops.reserve(in.size());
+    for (const auto& [k, a, b, z] : in) ops.push_back({OpKind(k), a, b, z});
+    return ops;
+}
+
+static std::vector<OpTuple> ops_to_py(const std::vector<Op>& in) {
+    std::vector<OpTuple> out;
+    out.reserve(in.size());
+    for (const auto& op : in) out.emplace_back(int(op.kind), op.a, op.b, op.z);
+    return out;
+}
+
+PYBIND11_MODULE(_core, m) {
+    m.doc() = "PrunedBPE C++ core (use the prunedbpe package API instead of this module)";
+    m.attr("MERGE") = int(MERGE);
+    m.attr("DELETE") = int(DELETE);
+    m.attr("GAP") = int(GAP);
+
+    py::class_<Trainer>(m, "Trainer")
+        .def(py::init<const std::vector<std::string>&, const std::vector<int64_t>&, bool>(), "docs"_a,
+             "weights"_a = std::vector<int64_t>{}, "gaps"_a = false)
+        .def(
+            "train",
+            [](Trainer& t, int vocab_size, bool recycle, int64_t min_pair_count, int64_t min_recycle_gain,
+               int64_t max_ops, int gap_after, double gap_scale, py::object callback, int64_t callback_every) {
+                TrainConfig cfg;
+                cfg.vocab_size = vocab_size;
+                cfg.recycle = recycle;
+                cfg.min_pair_count = min_pair_count;
+                cfg.min_recycle_gain = min_recycle_gain;
+                cfg.max_ops = max_ops;
+                cfg.gap_after = gap_after;
+                cfg.gap_scale = gap_scale;
+                int64_t i = 0;
+                t.train(cfg, [&](const Op& op, const StepInfo& s) {
+                    if (PyErr_CheckSignals() != 0) throw py::error_already_set();
+                    if (!callback.is_none() && callback_every > 0 && ++i % callback_every == 0)
+                        callback(OpTuple(int(op.kind), op.a, op.b, op.z), s.length, s.live);
+                });
+            },
+            "vocab_size"_a, "recycle"_a = true, "min_pair_count"_a = 2, "min_recycle_gain"_a = 1,
+            "max_ops"_a = -1, "gap_after"_a = 0, "gap_scale"_a = 1.0, "callback"_a = py::none(), "callback_every"_a = 1)
+        .def("merge", &Trainer::merge)
+        .def("gap_merge", &Trainer::gap_merge)
+        .def("gap_count", &Trainer::gap_count)
+        .def("arity", &Trainer::arity)
+        .def("remove_token", &Trainer::remove_token)
+        .def("ops", [](const Trainer& t) { return ops_to_py(t.ops()); })
+        .def("lengths", [](const Trainer& t) {
+            std::vector<int64_t> v;
+            for (const auto& s : t.steps()) v.push_back(s.length);
+            return v;
+        })
+        .def("live_counts", [](const Trainer& t) {
+            std::vector<int32_t> v;
+            for (const auto& s : t.steps()) v.push_back(s.live);
+            return v;
+        })
+        .def_property_readonly("length", &Trainer::length)
+        .def_property_readonly("live_tokens", &Trainer::live_tokens)
+        .def_property_readonly("num_tokens", &Trainer::num_tokens)
+        .def("is_alive", &Trainer::is_alive)
+        .def("pair_count", &Trainer::pair_count)
+        .def("token_count", &Trainer::token_count)
+        .def("token_bytes", [](const Trainer& t, tok_t k) { return py::bytes(t.token_bytes(k)); })
+        .def("expansion", &Trainer::expansion)
+        .def("sequences", &Trainer::sequences)
+        .def("verify", &Trainer::verify);
+
+    py::class_<Encoder>(m, "Encoder")
+        .def(py::init([](const std::vector<OpTuple>& ops) { return Encoder(ops_from_py(ops)); }), "ops"_a)
+        .def("encode", &Encoder::encode, "data"_a, py::call_guard<py::gil_scoped_release>())
+        .def("encode_internal", &Encoder::encode_internal, "data"_a, py::call_guard<py::gil_scoped_release>())
+        .def("encode_batch", &Encoder::encode_batch, "data"_a, "threads"_a = 0,
+             py::call_guard<py::gil_scoped_release>())
+        .def("decode", [](const Encoder& e, const std::vector<int32_t>& ids) { return py::bytes(e.decode(ids)); })
+        .def_property_readonly("vocab_size", &Encoder::vocab_size)
+        .def("vocab", [](const Encoder& e) {
+            py::list out;
+            for (const auto& s : e.vocab()) out.append(py::bytes(s));
+            return out;
+        })
+        .def("ext_to_int", &Encoder::ext_to_int)
+        .def("arities", &Encoder::arities)
+        .def("prefixes", [](const Encoder& e) {
+            py::list out;
+            for (const auto& s : e.prefixes()) out.append(py::bytes(s));
+            return out;
+        })
+        .def("ops", [](const Encoder& e) { return ops_to_py(e.ops()); });
+}

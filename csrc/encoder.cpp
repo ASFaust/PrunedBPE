@@ -1,0 +1,271 @@
+#include "encoder.h"
+
+#include <algorithm>
+#include <limits>
+#include <queue>
+#include <thread>
+
+namespace pbpe {
+
+Encoder::Encoder(const std::vector<Op>& ops) : ops_(ops) {
+    for (const Op& op : ops) has_gaps_ |= op.kind == GAP;
+    PBPE_CHECK(ops.size() < size_t(kNever), "too many ops");
+    std::vector<uint8_t> alive;
+    for (int t = 0; t < kNumBytes; ++t) {
+        rule_.push_back({-1, -1});
+        del_rank_.push_back(kNever);
+        blen_.push_back(1);
+        arity_.push_back(0);
+        alive.push_back(1);
+    }
+    auto live = [&](tok_t t) { return t >= 0 && t < tok_t(rule_.size()) && alive[t]; };
+    for (size_t r = 0; r < ops.size(); ++r) {
+        const Op& op = ops[r];
+        if (op.kind == MERGE || op.kind == GAP) {
+            const bool gap = op.kind == GAP;
+            PBPE_CHECK(live(op.a) && live(op.b), "op log: merge of a dead token at op " + std::to_string(r));
+            PBPE_CHECK(op.z == tok_t(rule_.size()), "op log: merge ids must be consecutive at op " + std::to_string(r));
+            const int ar = gap ? 1 : arity_[op.a] + arity_[op.b];
+            PBPE_CHECK(gap ? (arity_[op.a] == 0 && arity_[op.b] == 0) : ar <= 1,
+                       "op log: template arity > 1 at op " + std::to_string(r));
+            rule_.push_back({op.a, op.b});
+            del_rank_.push_back(kNever);
+            blen_.push_back(blen_[op.a] + blen_[op.b]);
+            arity_.push_back(uint8_t(ar));
+            alive.push_back(1);
+            merge_ranks_[gap ? gap_key(op.a, op.b) : pair_key(op.a, op.b)].push_back(int32_t(r));
+        } else if (op.kind == DELETE) {
+            PBPE_CHECK(op.a >= kNumBytes && live(op.a), "op log: bad delete at op " + std::to_string(r));
+            PBPE_CHECK(!has_gaps_, "op log: deletions cannot be combined with gap ops");
+            del_rank_[op.a] = int32_t(r);
+            alive[op.a] = 0;
+        } else {
+            PBPE_CHECK(false, "op log: unknown op kind");
+        }
+    }
+    expansion_.resize(rule_.size());
+    for (size_t t = kNumBytes; t < rule_.size(); ++t)
+        if (del_rank_[t] != kNever) expand_at(tok_t(t), del_rank_[t], expansion_[t]);
+
+    // External ids: bytes first, then surviving tokens in creation order.
+    int_to_ext_.assign(rule_.size(), -1);
+    for (size_t t = 0; t < rule_.size(); ++t) {
+        if (!alive[t]) continue;
+        int_to_ext_[t] = int32_t(ext_to_int_.size());
+        ext_to_int_.push_back(tok_t(t));
+    }
+    // Token strings, built bottom-up. For templates: bytes = prefix + suffix, and the prefix.
+    std::vector<std::string> bytes(rule_.size()), pre(rule_.size());
+    for (size_t t = 0; t < rule_.size(); ++t) {
+        if (t < size_t(kNumBytes)) {
+            bytes[t] = std::string(1, char(t));
+            continue;
+        }
+        const tok_t a = rule_[t][0], b = rule_[t][1];
+        bytes[t] = bytes[a] + bytes[b];
+        if (arity_[a] == 1)
+            pre[t] = pre[a];
+        else if (arity_[b] == 1)
+            pre[t] = bytes[a] + pre[b];
+        else if (arity_[t] == 1)  // gap token: the hole sits between a and b
+            pre[t] = bytes[a];
+    }
+    for (tok_t t : ext_to_int_) {
+        vocab_.push_back(bytes[t]);
+        prefix_.push_back(pre[t]);
+        ext_arity_.push_back(arity_[t]);
+    }
+}
+
+// What t consists of at time `time`: its rule, with parts deleted before `time` expanded.
+void Encoder::expand_at(tok_t t, int32_t time, std::vector<tok_t>& out) const {
+    for (tok_t c : rule_[t]) {
+        if (c < kNumBytes || del_rank_[c] >= time)
+            out.push_back(c);
+        else
+            expand_at(c, time, out);
+    }
+}
+
+std::vector<tok_t> Encoder::encode_internal(const std::string& text) const {
+    const size_t n = text.size();
+    if (n == 0) return {};
+    PBPE_CHECK(n < (size_t(1) << 32), "input must be < 4 GiB");
+
+    std::vector<tok_t> sym(n);
+    std::vector<slot_t> prv(n), nxt(n), child(n, -1);
+    std::vector<uint32_t> off(n);
+    for (size_t i = 0; i < n; ++i) {
+        sym[i] = tok_t(static_cast<unsigned char>(text[i]));
+        prv[i] = slot_t(i) - 1;
+        nxt[i] = i + 1 < n ? slot_t(i + 1) : -1;
+        off[i] = uint32_t(i);
+    }
+
+    using Ev = std::pair<uint64_t, slot_t>;  // ((rank << 32) | offset, slot)
+    std::priority_queue<Ev, std::vector<Ev>, std::greater<Ev>> heap;
+    auto push_merge = [&](slot_t p, int32_t t) {
+        const slot_t q = nxt[p];
+        if (q < 0) return;
+        auto it = merge_ranks_.find(pair_key(sym[p], sym[q]));
+        if (it == merge_ranks_.end()) return;
+        const auto& rs = it->second;
+        auto r = std::upper_bound(rs.begin(), rs.end(), t);
+        if (r == rs.end()) return;
+        heap.push({(uint64_t(*r) << 32) | off[p], p});
+    };
+    auto push_gap = [&](slot_t p, int32_t t) {
+        if (p < 0 || nxt[p] < 0 || nxt[nxt[p]] < 0) return;
+        auto it = merge_ranks_.find(gap_key(sym[p], sym[nxt[nxt[p]]]));
+        if (it == merge_ranks_.end()) return;
+        // lower_bound: a gap op also applies to occurrences created while it runs (rank == t);
+        // rank t can only be this skip-pair's own op.
+        const auto& rs = it->second;
+        auto r = std::lower_bound(rs.begin(), rs.end(), t);
+        if (r == rs.end()) return;
+        heap.push({(uint64_t(*r) << 32) | off[p], p});
+    };
+    // Candidates that change when the unit at p changes: pairs at prev(p), p; skip-pairs at
+    // prev(prev(p)), prev(p), p.
+    auto push_around = [&](slot_t p, int32_t t) {
+        const slot_t l = prv[p];
+        if (l >= 0) push_merge(l, t);
+        push_merge(p, t);
+        if (has_gaps_) {
+            if (l >= 0) push_gap(prv[l], t);
+            push_gap(l, t);
+            push_gap(p, t);
+        }
+    };
+    auto push_delete = [&](slot_t p) {
+        const int32_t d = del_rank_[sym[p]];
+        if (d != kNever) heap.push({(uint64_t(d) << 32) | off[p], p});
+    };
+
+    for (size_t i = 0; i + 1 < n; ++i) push_merge(slot_t(i), -1);
+    if (has_gaps_)
+        for (size_t i = 0; i + 2 < n; ++i) push_gap(slot_t(i), -1);
+
+    while (!heap.empty()) {
+        const auto [key, p] = heap.top();
+        heap.pop();
+        const int32_t r = int32_t(key >> 32);
+        const Op& op = ops_[r];
+        if (sym[p] != op.a) continue;
+        if (op.kind == MERGE) {
+            const slot_t q = nxt[p];
+            if (q < 0 || sym[q] != op.b) continue;
+            sym[p] = op.z;
+            if (child[p] < 0) child[p] = child[q];
+            nxt[p] = nxt[q];
+            if (nxt[q] >= 0) prv[nxt[q]] = p;
+            sym[q] = -1;
+            push_around(p, r);
+            push_delete(p);
+        } else if (op.kind == GAP) {
+            const slot_t q = nxt[p];
+            if (q < 0) continue;
+            const slot_t s = nxt[q];
+            if (s < 0 || sym[s] != op.b) continue;
+            sym[p] = op.z;
+            child[p] = q;
+            nxt[p] = nxt[s];
+            if (nxt[s] >= 0) prv[nxt[s]] = p;
+            prv[q] = nxt[q] = -1;
+            sym[s] = -1;
+            push_around(p, r);
+        } else {
+            const auto& ex = expansion_[op.a];
+            const slot_t R = nxt[p];
+            uint32_t o = off[p];
+            slot_t last = p;
+            for (size_t i = 0; i < ex.size(); ++i) {
+                slot_t s = p;
+                if (i > 0) {
+                    s = slot_t(sym.size());
+                    sym.push_back(-1);
+                    prv.push_back(last);
+                    nxt.push_back(-1);
+                    off.push_back(0);
+                    child.push_back(-1);
+                    nxt[last] = s;
+                }
+                sym[s] = ex[i];
+                off[s] = o;
+                o += blen_[ex[i]];
+                last = s;
+            }
+            nxt[last] = R;
+            if (R >= 0) prv[R] = last;
+            slot_t x = prv[p] >= 0 ? prv[p] : p;
+            for (;; x = nxt[x]) {
+                push_merge(x, r);
+                if (x != prv[p]) push_delete(x);
+                if (x == last) break;
+            }
+        }
+    }
+
+    std::vector<tok_t> out;
+    for (slot_t x = 0; x >= 0; x = nxt[x])
+        for (slot_t c = x; c >= 0; c = child[c]) out.push_back(sym[c]);  // prefix order
+    return out;
+}
+
+std::vector<int32_t> Encoder::encode(const std::string& text) const {
+    std::vector<tok_t> ids = encode_internal(text);
+    for (auto& t : ids) {
+        t = int_to_ext_[t];
+        PBPE_CHECK(t >= 0, "encoder produced a deleted token (internal error)");
+    }
+    return ids;
+}
+
+std::vector<std::vector<int32_t>> Encoder::encode_batch(const std::vector<std::string>& texts, int threads) const {
+    std::vector<std::vector<int32_t>> out(texts.size());
+    if (threads <= 0) threads = int(std::max(1u, std::thread::hardware_concurrency()));
+    threads = std::max(1, std::min<int>(threads, int(texts.size())));
+    std::vector<std::thread> pool;
+    std::vector<std::exception_ptr> errors(threads);
+    for (int w = 0; w < threads; ++w) {
+        pool.emplace_back([&, w] {
+            try {
+                for (size_t i = w; i < texts.size(); i += threads) out[i] = encode(texts[i]);
+            } catch (...) {
+                errors[w] = std::current_exception();
+            }
+        });
+    }
+    for (auto& t : pool) t.join();
+    for (auto& e : errors)
+        if (e) std::rethrow_exception(e);
+    return out;
+}
+
+// Prefix order: a template opens a hole (its suffix is pending) that the next unit fills; a plain
+// token completes the current unit and thereby closes all pending holes of the chain.
+std::string Encoder::decode(const std::vector<int32_t>& ids) const {
+    std::string out;
+    std::vector<int32_t> open;
+    auto close_all = [&] {
+        while (!open.empty()) {
+            const int32_t t = open.back();
+            open.pop_back();
+            out.append(vocab_[t], prefix_[t].size(), std::string::npos);
+        }
+    };
+    for (int32_t id : ids) {
+        PBPE_CHECK(id >= 0 && id < int32_t(vocab_.size()), "token id out of range: " + std::to_string(id));
+        if (ext_arity_[id]) {
+            out += prefix_[id];
+            open.push_back(id);
+        } else {
+            out += vocab_[id];
+            close_all();
+        }
+    }
+    close_all();  // tolerate a truncated sequence
+    return out;
+}
+
+}  // namespace pbpe

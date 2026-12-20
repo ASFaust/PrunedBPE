@@ -1,37 +1,83 @@
-# PrunedBPE: Byte-level BPE with Dynamic Pruning
+# PrunedBPE
 
-## Overview
-PrunedBPE is a Python library implemented in C++ using pybind11. It introduces an innovative approach to Byte Pair Encoding (BPE) by dynamically pruning intermediate tokens. This method ensures that each token consistently meets a specified frequency threshold throughout the BPE process.
+Byte-level BPE whose tokens are not frozen once created. When a vocab slot can be put to better
+use, a token is **recycled**: its occurrences are expanded back into its parts and the slot
+holds a new token. The criterion is the one BPE greedily optimizes anyway: the encoded length of
+the training corpus at a fixed vocab size. A recycle happens only if it shortens the encoding
+more than spending a fresh slot would, and once the vocab is full training keeps recycling as
+long as that still shortens the encoding.
 
-## Installation
-To install PrunedBPE, run the following command in the root directory of the repository:
+Example: `th` is created early. Later almost every `th` is followed by `e`, so `th` is turned
+into `the` and the few remaining `th` are spelled `t h` again. Plain BPE would keep both.
+
+C++ core (pybind11), Python API.
+
+## Install
 
 ```
-pip3 install .
+pip install .            # or: pip install -e .  (development)
 ```
 
-## Concept
-Traditional BPE has a limitation: once a token is created due to its initial high frequency, it is not reassessed for frequency as the encoding process continues. This can lead to suboptimal encodings. PrunedBPE addresses this issue by dynamically pruning tokens whose frequency falls below a certain threshold during the BPE process.
+## Usage
 
-### Advantages
-- **Efficient Encoding**: By pruning less frequent tokens, PrunedBPE allows for the allocation of tokens to more frequently occurring pairs, leading to a more efficient encoding.
-- **Frequency Guarantee**: Each token in the final encoding is guaranteed to appear at least a minimum number of times (`min_frequency`), facilitating better learning of token contexts in the dataset.
+```python
+from prunedbpe import Tokenizer
 
-### Implementation Details
-- **Frequency Adjustment**: When a token is pruned, its frequency count is redistributed to the tokens it replaced. This approach ensures the stability of the encoding process.
-- **Loop Prevention**: The algorithm avoids potential infinite loops by removing tokens that contribute to the creation of a new, pruned token.
+tok = Tokenizer.train("corpus.txt", vocab_size=8192, max_bytes=64 * 2**20, verbose=True)
+ids = tok.encode("def __init__(self):")
+text = tok.decode(ids)
+tok.save("tok.json")
+tok = Tokenizer.load("tok.json")
+```
 
-## Example
-Consider the following scenario in BPE:
-- Token A (`BC`) occurs 99 times.
-- A new token D (`AE` or `BCE`) is found to occur 50 times.
+`train` takes paths, `str`/`bytes`, or an iterable of those (one document each; pairs never
+cross documents). Options: `recycle=False` for plain BPE, `min_count` (every token covers at
+least this many occurrences when created), `max_bytes` / `chunk_bytes` / `seed` to train on a
+random sample. Encoding replays the training history, so it reproduces exactly what training
+did to the training text. `encode_batch` runs on several threads.
 
-In traditional BPE, A would remain in the set. However, in PrunedBPE, A is pruned and replaced by D. This results in:
-- 50 instances of `BCE` being replaced by D.
-- The remaining 49 instances of A (`BC`) are added back.
+## Results
 
-This approach maintains the encoding length while ensuring a more efficient and contextually relevant set of tokens.
+Held-out **bytes per token** (higher = better compression), same vocab size. Code: Python
+stdlib, 9.9 MB. Prose: WikiText-103, first 32 MB. Reproduce with `bench/prepare_data.py`
+and `bench/compare.py`.
 
----
+| corpus | vocab | HF BPE (regex pretok.) | plain BPE | PrunedBPE | gain over plain |
+|---|---|---|---|---|---|
+| code  | 1024  | 2.576 | 2.939 | 3.042 | +3.5% |
+| code  | 4096  | 3.387 | 4.470 | 4.593 | +2.8% |
+| code  | 16384 | 3.827 | 6.268 | 6.642 | +6.0% |
+| prose | 1024  | 2.580 | 2.637 | 2.689 | +2.0% |
+| prose | 4096  | 3.564 | 3.827 | 3.882 | +1.4% |
+| prose | 16384 | 4.448 | 5.250 | 5.255 | +0.1% |
 
-*Note: The above documentation focuses on the implementation and advantages of the PrunedBPE approach, aligning with the library's functionality.*
+"Plain BPE" is this library with `recycle=False`: same engine, no word pretokenization.
+HF `tokenizers` splits text into words first, so its tokens never span word boundaries. That
+explains the gap to the other two columns, and it is not a like-for-like comparison.
+Training takes 3–5 s on the code corpus and 10–19 s on prose (one core); recycling adds little.
+
+## Gap tokens (experimental)
+
+`Tokenizer.train(..., recycle=False, gaps=True)` also learns 1-gap **templates** such as `(␣)`,
+`[␣]`, `"␣"` or `self.␣.`. An occurrence `( x )` becomes the template token followed by the
+tokens of `x` (prefix order), and one template collapses any nesting depth. With gaps held
+back until the vocab is 90% full (`gap_after`, the default), held-out compression of code
+improves by 1.5% over plain BPE at vocab 4096, and is unchanged on prose. Allowed from the start,
+gaps make compression much worse (see [docs/algorithm.md](docs/algorithm.md#gap-tokens-experimental)).
+`tok.show(id)` prints a token with `␣` for the hole; `tok.is_template(id)` tells them apart.
+
+## How it works
+
+[docs/algorithm.md](docs/algorithm.md): incremental exact pair counting, the recycling rule,
+encoding by replaying the op log, file format. [docs/plan.md](docs/plan.md): status and next
+steps.
+
+## Layout
+
+```
+csrc/          C++ core: trainer (incremental engine), encoder (op-log replay), bindings
+python/        the prunedbpe package (Tokenizer, corpus loading/sampling)
+tests/         pytest suite (plain mode is checked op by op against a naive reference)
+bench/         data preparation, benchmarks, run_limited.sh (resource caps)
+docs/          algorithm and plan
+```

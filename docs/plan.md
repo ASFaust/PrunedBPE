@@ -1,0 +1,81 @@
+# Plan and status
+
+Goal: make PrunedBPE usable (clean API, fast training) and try gap tokens.
+
+## Phase 0: harness (done)
+- `bench/prepare_data.py`: WikiText-103 (prose) and the Python stdlib (code), with held-out splits, in `data/`.
+- `bench/compare.py`: held-out bytes/token and training time vs HF `tokenizers`.
+- `bench/run_limited.sh`: run benchmarks with memory/CPU caps.
+
+## Phase 1: fast core (done)
+- Incremental engine with exact run-aware pair counts, lazy heaps, per-op length assertion.
+- Recycling over arbitrary pairs; decision rule in [algorithm.md](algorithm.md).
+- Encoding by heap-based replay of the op log.
+
+## Phase 2: interface (done)
+- `Tokenizer.train / encode / encode_batch / decode / save / load`, pickling.
+- Sampling via `max_bytes` / `chunk_bytes`.
+- Tests: `pytest` (plain mode checked op by op against a naive reference BPE).
+
+Open: optional pretokenization (word counts as weights; the engine already supports
+weighted documents), a shortest-segmentation encoder as a comparison.
+
+## Phase 3: gap tokens (v1 done, experimental)
+
+Results (held-out bytes/token, higher = better, vocab 4096, `recycle=False`):
+
+| corpus | plain | gaps from the start | gaps after 90% of vocab |
+|---|---|---|---|
+| code  | 4.470 | 2.603 (-42%) | 4.535 (+1.5%) |
+| prose | 3.827 | – | 3.829 (+0.1%) |
+
+Learned templates on code: `(␣)`, `[␣]`, `"␣"`, `<␣>`, `__␣__`, `self.␣.`, `isinstance(␣, `;
+on prose: `was ␣ed by`, `a ␣of`, `the ␣of the`. Discounting gap counts (`gap_scale` < 1) did
+not help on top of the late start.
+
+Next for gaps:
+- Combine with recycling (needs a rule for deleting a token that sits in a hole, e.g. unfold the
+  enclosing gap first). Recycling could also undo early gaps that turn out harmful.
+- A less myopic gain estimate for gaps (charge the merges the frozen middle unit would have made).
+- Holes longer than one unit (would need a closing marker, which costs a token).
+
+Original design notes:
+Tokens become templates with holes; an encoding is a tree written in prefix order.
+- Gap merge `A _ B`: units `A x B` become the node `G(x)`, serialized `G x...`; saves one token
+  per occurrence, like a pair merge, so both compete in one heap.
+- An applied gap is one unit of the working sequence, so merges and gaps nest (`((x))` = `G G x`).
+- Decoding: each token reads `arity` subtrees after it.
+- Candidates: skip-pairs `(u[i], u[i+2])` over units. v1: arity <= 1, gap tokens not recycled.
+
+Decisions made while implementing v1:
+- A hole holds exactly one unit (the "1-gap"). A unit placed in a hole is frozen: it has no
+  neighbours any more, so it never merges again. Content longer than one token only fits once it
+  has become a single token.
+- Pair merges may involve one template: `f` + `(_)` gives `f(_)`. Two templates would give arity 2: not allowed.
+- Skip-pair counts include overlapping occurrences (`A A B B`), so they are an upper bound on what
+  the merge achieves; pair counts stay exact. Gap merges apply left to right, in training and encoding alike.
+- v1: gaps and recycling are mutually exclusive. Deleting a token that sits in a hole on unseen
+  input would break the tree (the hole would then hold several units); a consistent rule
+  (unfold the enclosing gap first) is future work.
+
+## Phase 4: evaluation
+Compression vs plain BPE and recycling-only at several vocab sizes; which gap tokens are
+learned on code; training throughput; optionally LM perplexity per byte.
+
+## Ideas queue (from discussion, not started)
+
+Order: 3 (pretokenization) → 1 (gaps + recycling) → 2 (gap freeze cost) → document frequency → count tokens.
+
+- **Gap freeze cost.** Charge a gap merge for the merges its frozen middle unit loses, e.g.
+  from the counts of the pairs `(a, x)` / `(x, b)` it removes.
+- **Document frequency instead of raw count.** One long text repeated inside a single document
+  (the "bee movie" problem) can reach any count threshold. Requiring a token to occur in
+  >= m documents/chunks targets generalization directly. Under a two-part code (dictionary +
+  data), a token used ~twice pays for its own dictionary entry, which is why the raw
+  count only matters near `min_count`.
+- **Count tokens (run-length).** `x ×n`: variable-length runs (indentation, nesting) with
+  fewer vocab entries than BPE's `xx`, `xxxx`, ... tokens.
+- **Gaps with length.** Train gaps on 1-unit holes, encode `( x y z )` as `G3 x y z`. With the
+  length in the template token (`G3`) this saves one token; with a separate count token
+  (`G 3 x y z`) it breaks even with `( x y z )`. The saving of each variant is known before
+  encoding, so the encoder only uses a form where it actually shortens the output.
