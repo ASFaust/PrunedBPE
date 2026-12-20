@@ -343,8 +343,9 @@ search works on a fixed-size sample, so its time does not grow with the corpus.
 
 **Decision (user, 2026-12-20):** no rollout search in `Tokenizer.train`. The convention is the
 fixed rule "a space never ends a token" (`space_prefix=True`); the search stays an experiment
-script (it is a side pass, outside the per-step Q̂). `space_prefix` is still off by default:
-on code the rule costs 4–6%.
+script (it is a side pass, outside the per-step Q̂). The default is the variant that loses
+least on code, `space_prefix="word"` (prose +2.3–3.0%, code −0.8–1.6% at 32 MB). The bench
+scripts keep the rule off unless asked (`--space-prefix`), so recorded results reproduce.
 
 ### Direction (agreed 2026-12-20)
 

@@ -36,7 +36,7 @@ def search(docs, probe, vocab, top, min_gain, threads, log):
     chosen = {"ban_start": b"", "ban_end": b""}
 
     def value(bans):
-        return bpt(Tokenizer.train(docs, vocab, recycle=False, threads=threads, **bans), probe)
+        return bpt(Tokenizer.train(docs, vocab, recycle=False, threads=threads, space_prefix=False, **bans), probe)
 
     best = value(chosen)
     log(f"rollout baseline {best:.4f}")
@@ -85,7 +85,7 @@ def main():
         t_search = time.perf_counter() - t0
         for name, kw in (("free", {}), ("rollout bans", bans)):
             t0 = time.perf_counter()
-            tok = Tokenizer.train(docs, vocab, recycle=True, refine=True, threads=threads, **kw)
+            tok = Tokenizer.train(docs, vocab, recycle=True, refine=True, threads=threads, space_prefix=False, **kw)
             print(json.dumps(dict(corpus=args.corpus, mb=args.mb, seed=args.seed, vocab=vocab, method=name,
                                   ban_start=kw.get("ban_start", b"").decode("latin1"),
                                   ban_end=kw.get("ban_end", b"").decode("latin1"),

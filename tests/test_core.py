@@ -318,7 +318,7 @@ def test_refine_keeps_an_exact_shortest_parse(seed, trials, exact):
     words = ["".join(rng.choice(syl) for _ in range(rng.randrange(1, 4))) for _ in range(150)]
     zipf = [1 / (i + 1) for i in range(len(words))]
     docs = [" ".join(rng.choices(words, zipf, k=rng.randrange(50, 900))).encode() for _ in range(12)]
-    base = Tokenizer.train(docs, 256 + 250)
+    base = Tokenizer.train(docs, 256 + 250, space_prefix=False)   # the Refiner below runs without the rule
     ref = _core.Refiner(docs, base.ops)
     lengths = []
     accepted = lambda: ref.stats()["replaces"] + ref.stats()["trial_replaces"]

@@ -47,7 +47,7 @@ class Tokenizer:
         gap_freeze_weight: float = 1.0,
         refine: bool = False,
         refine_trials: int = 0,
-        space_prefix: Union[bool, str] = False,
+        space_prefix: Union[bool, str] = "word",
         ban_start: bytes = b"",
         ban_end: bytes = b"",
         min_count: int = 2,
@@ -75,11 +75,14 @@ class Tokenizer:
                           the best candidate anyway and undo it unless the encoding got shorter,
                           until this many have failed in a row. Slow for what it finds (about
                           +0.1 points of bytes/token for 4x the refinement time at 32).
-        space_prefix:     no token may end in a space, except a run of spaces: the space always
-                          belongs to what follows (" word", never "word "), one convention
-                          instead of a mix. Tokens still cross words (" of the").
-                          "word": only after a word (letter, digit, _, non-ASCII), so "word "
-                          is forbidden but ", " and "\\n    " are not.
+        space_prefix:     where the space between words goes. "word" (default): no token may end
+                          in a space that follows a word (letter, digit, _, non-ASCII): the
+                          space belongs to the next word (" word", never "word "), while
+                          ", " and newline + indentation stay allowed. Tokens still cross
+                          words (" of the"). Greedy merging alone always picks "word "; on
+                          prose this rule ends 2-3% shorter, on code about 1% longer.
+                          True: no token ends in a space at all, except a run of spaces
+                          (the same on prose, 4-6% longer on code). False: no rule.
         gaps:             also allow gap actions: 1-gap template tokens like "(_)" (experimental).
                           Encodings are then in Polish (prefix) notation: a template id is
                           followed by the tokens of the unit in its hole.

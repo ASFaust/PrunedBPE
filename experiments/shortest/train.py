@@ -213,7 +213,7 @@ def main():
 
     engine = {}
     for name, rec in (("plain", False), ("recycle", True)):
-        tok = Tokenizer.train(docs, args.vocab, recycle=rec)
+        tok = Tokenizer.train(docs, args.vocab, recycle=rec, space_prefix=False)
         engine[name] = tok
         v = Vocab(tok.vocab())
         out(method=f"engine {name}", train_replay=nbytes / tok.meta["train_tokens"],

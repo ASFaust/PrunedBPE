@@ -30,7 +30,10 @@ def main():
     ap.add_argument("--recycle", type=int, nargs="+", default=[0, 1], help="gap runs without/with recycling")
     ap.add_argument("--freeze", type=float, nargs="+", default=[1.0],
                     help="gap_freeze_weight values (1 = full estimated cost; 0 = ablation)")
+    ap.add_argument("--space-prefix", default="off", choices=["off", "word", "strict"],
+                    help="space rule; off (as in the recorded results), word (library default) or strict")
     args = ap.parse_args()
+    args.space_prefix = {"off": False, "word": "word", "strict": True}[args.space_prefix]
 
     train = (DATA / f"{args.corpus}_train.txt").read_bytes()
     if args.corpus == "prose":
@@ -49,7 +52,7 @@ def main():
     res = {}
     for name, kw in configs:
         t0 = time.perf_counter()
-        tok = Tokenizer.train([train], args.vocab, **kw)
+        tok = Tokenizer.train([train], args.vocab, **{"space_prefix": args.space_prefix, **kw})
         secs = time.perf_counter() - t0
         ids = tok.encode(val)
         assert tok.decode_bytes(ids) == val

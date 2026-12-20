@@ -72,7 +72,10 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--exp", nargs="+", default=["parse", "mincount", "size"])
     ap.add_argument("--val-mb", type=float, default=0.5, help="held-out bytes used for the parse comparison")
+    ap.add_argument("--space-prefix", default="off", choices=["off", "word", "strict"],
+                    help="space rule; off (as in the recorded results), word (library default) or strict")
     args = ap.parse_args()
+    args.space_prefix = {"off": False, "word": "word", "strict": True}[args.space_prefix]
     code = args.corpus == "code"
     mb = 5 if code else 32
     train = (DATA / f"{args.corpus}_train.txt").read_bytes()
@@ -80,7 +83,7 @@ def main():
     base = dict(corpus=args.corpus, seed=args.seed)
 
     def run(vocab, mb=mb, **kw):
-        tok = Tokenizer.train([train], vocab, max_bytes=int(mb * 2**20), seed=args.seed, **kw)
+        tok = Tokenizer.train([train], vocab, max_bytes=int(mb * 2**20), seed=args.seed, **{"space_prefix": args.space_prefix, **kw})
         return tok, tok.meta["train_bytes"] / tok.meta["train_tokens"]
 
     def out(**kw):

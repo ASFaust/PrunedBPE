@@ -110,7 +110,7 @@ def main():
             if args.ours and name not in args.ours:
                 continue
             t0 = time.perf_counter()
-            tok = Tokenizer.train(docs, vocab, threads=threads, **kw)
+            tok = Tokenizer.train(docs, vocab, threads=threads, **{"space_prefix": False, **kw})
             toks = [t for t in tok.vocab()[256:]]
             res = dict(vocab=vocab, method=f"prunedbpe {name}", secs=round(time.perf_counter() - t0, 1),
                        tokens=len(toks), longest=max(map(len, toks)),

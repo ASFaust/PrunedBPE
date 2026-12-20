@@ -34,7 +34,10 @@ def main():
     ap.add_argument("--mb", type=float, default=None, help="training sample (default: code 5, others 32)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--configs", nargs="+", default=[n for n, _ in CONFIGS])
+    ap.add_argument("--space-prefix", default="off", choices=["off", "word", "strict"],
+                    help="space rule; off (as in the recorded results), word (library default) or strict")
     args = ap.parse_args()
+    args.space_prefix = {"off": False, "word": "word", "strict": True}[args.space_prefix]
     mb = args.mb or (5 if args.corpus == "code" else 32)  # pycode: 32 MB like prose
     train = (DATA / f"{args.corpus}_train.txt").read_bytes()
     # held-out sets: val = held-out files; pycode also has valnew = held-out projects
@@ -45,7 +48,7 @@ def main():
             if name not in args.configs:
                 continue
             t0 = time.perf_counter()
-            tok = Tokenizer.train([train], vocab, max_bytes=int(mb * 2**20), seed=args.seed, **kw)
+            tok = Tokenizer.train([train], vocab, max_bytes=int(mb * 2**20), seed=args.seed, **{"space_prefix": args.space_prefix, **kw})
             secs = time.perf_counter() - t0
             templates = {i for i in range(tok.vocab_size) if tok.is_template(i)}
             res = dict(corpus=args.corpus, mb=mb, seed=args.seed, vocab=vocab, config=name,

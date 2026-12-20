@@ -204,3 +204,12 @@ Cost: the initial shortest parse and pair count of the corpus (multithreaded par
 replace one string search over the corpus and a few hundred small segments. Measured on 32 MB,
 one core: +3–10 s on top of 15–30 s of training (vocab 4096–32768), for 60–450 replaces.
 
+
+## Space rule (`space_prefix`)
+
+A constraint on the merge actions, checked in the one predicate that says which pairs may merge
+(`pair_ok`, and the same test on refinement's candidates). Default `"word"`: a merge may not
+create a token that ends in a space following a word byte (letter, digit, `_`, non-ASCII), so
+the space between words belongs to the next word. `True` forbids every token ending in a
+space except runs of spaces; `ban_start` / `ban_end` are the general per-byte form. The rule
+only restricts training: the vocabulary and the encoders are unchanged, old files load as before.
