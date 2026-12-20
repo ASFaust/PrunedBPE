@@ -207,6 +207,37 @@ Ranking of the levers for held-out bytes/token: shortest-segmentation parse (+2.
 training data (code: several % at large vocab), gaps (+1% code, +0.1–0.4% prose), gap score
 (~0.3), minimum count (0).
 
+### Shortest parse: encoder done, training prototyped (user: go for both, 2026-12-20)
+
+**Encoder** (`Tokenizer.encode(..., shortest=True)`, `csrc/segment.h`): done, tested against a
+reference DP, ~3x faster than replay. Merge-only vocabularies.
+
+**Code corpus** `pycode` (`bench/prepare_pycode.py`): 317 MB of Python from 56 PyPI sdists,
+`pycode_val` = held-out files (16 MB), `pycode_valnew` = 9 held-out projects (23 MB).
+
+**Training under the shortest parse** (`experiments/shortest/train.py`, logs in
+`bench/results/shortest_train/`): vocabulary as state, re-parse after every batch of actions,
+adds / replaces by their guaranteed bounds, then trial replaces judged by the true re-parse.
+8 MB samples, 3 seeds, all numbers with the shortest-parse encoder; held-out bytes/token
+(higher = better) and change relative to the engine's recycling vocabulary:
+
+| corpus | vocab | engine plain | engine recycling | grown from bytes under the shortest parse | engine recycling, then refined under the shortest parse |
+|---|---|---|---|---|---|
+| prose | 4096 | 3.877 (−1.9%) | 3.954 | 3.921 (−0.8%) | 3.971 (+0.4%) |
+| prose | 16384 | 5.282 (−1.1%) | 5.340 | 5.284 (−1.0%) | 5.379 (+0.7%) |
+| pycode | 4096 | 3.779 (−2.4%) | 3.871 | 3.878 (+0.2%) | 3.893 (+0.6%) |
+| pycode | 16384 | 4.990 (−1.6%) | 5.069 | 5.067 (0.0%) | 5.111 (+0.8%) |
+
+- Refining the engine's vocabulary helps in all 12 runs, by +0.4–1.0% held-out, in 1–6 minutes
+  of Python per run. Growing from bytes under the shortest parse (adds only, then replaces) is no
+  better than the engine: the engine's interleaved recycling finds the better vocabulary.
+- The bounds are conservative but sufficient: true gains are 25–50% above them, and the trial
+  phase (replaces with a non-positive bound) adds only another ~10–25% of the refinement's gain.
+- So the shortest parse is mostly an **encoder** gain (+2.7–4.4%); as a training transition it
+  adds under 1% with this policy. A rewrite of the engine around it is not justified by this; a
+  refinement phase after normal training is cheap and worth having.
+- Recycling keeps its advantage over plain BPE under the shortest parse (+1–2.4%).
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie
