@@ -10,8 +10,9 @@ namespace pbpe {
 // construction
 // ---------------------------------------------------------------------------------------
 
-Trainer::Trainer(const std::vector<std::string>& docs, const std::vector<int64_t>& weights, bool gaps)
-    : gaps_(gaps) {
+Trainer::Trainer(const std::vector<std::string>& docs, const std::vector<int64_t>& weights, bool gaps,
+                 bool space_prefix)
+    : gaps_(gaps), space_prefix_(space_prefix) {
     PBPE_CHECK(weights.empty() || weights.size() == docs.size(), "weights must match docs");
     size_t total = 0;
     for (const auto& d : docs) {
@@ -33,6 +34,8 @@ Trainer::Trainer(const std::vector<std::string>& docs, const std::vector<int64_t
         alive_.push_back(1);
         tcount_.push_back(0);
         blen_.push_back(1);
+        ends_space_.push_back(t == ' ');
+        all_space_.push_back(t == ' ');
         arity_.push_back(0);
         is_gap_.push_back(0);
         hole_count_.push_back(0);
@@ -80,6 +83,8 @@ tok_t Trainer::new_token(tok_t a, tok_t b, bool gap) {
     alive_.push_back(1);
     tcount_.push_back(0);
     blen_.push_back(blen_[a] + blen_[b]);
+    ends_space_.push_back(ends_space_[b]);
+    all_space_.push_back(!gap && all_space_[a] && all_space_[b]);
     arity_.push_back(gap ? 1 : arity_[a] + arity_[b]);
     is_gap_.push_back(gap);
     hole_count_.push_back(0);

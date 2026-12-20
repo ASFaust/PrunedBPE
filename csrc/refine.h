@@ -44,6 +44,8 @@ struct RefineConfig {
     // Removal cost of a candidate: exact (dry-run re-parse of its occurrences) instead of the
     // cover bound count(k) * (cover(k) - 1).
     bool exact_removal = true;
+    // No new token may end in a space, except a run of spaces (see Trainer).
+    bool space_prefix = false;
 };
 
 struct RefineStats {
@@ -101,6 +103,7 @@ private:
     std::unordered_map<uint64_t, cnt_t> pairs_;    // adjacent pair -> count (within documents)
     std::priority_queue<std::pair<cnt_t, uint64_t>> heap_;  // lazy max-heap over pairs_
     cnt_t min_pair_count_ = 2;
+    bool space_prefix_ = false;
     std::array<int64_t, 256> hist_{};  // byte histogram of the corpus (string search)
     bool parsed_ = false;
 

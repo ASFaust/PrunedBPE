@@ -58,8 +58,12 @@ class Trainer {
 public:
     // docs: raw bytes; weights: per-document multiplicity (empty = all 1);
     // gaps: also learn 1-gap template tokens.
+    // space_prefix: no merge may create a token that ends in a space, except a run of spaces: a
+    // space then always belongs to what follows it (" word", never "word "). One convention
+    // instead of a mix of both; a constraint on the merge actions, like word boundaries but
+    // far weaker (tokens still cross words: " of the").
     explicit Trainer(const std::vector<std::string>& docs, const std::vector<int64_t>& weights = {},
-                     bool gaps = false);
+                     bool gaps = false, bool space_prefix = false);
 
     // Run the policy until the vocab is full and no action has negative estimated cost
     // (or max_ops is hit).
@@ -131,6 +135,8 @@ private:
     uint32_t tok_epoch_ = 0;
     int live_ = kNumBytes;
     bool gaps_ = false;
+    bool space_prefix_ = false;
+    std::vector<uint8_t> ends_space_, all_space_;  // token -> its bytes end in a space / are all spaces
     cnt_t min_pair_count_ = 2;  // threshold the extension heap was built with
 
     // --- pairs ---
@@ -160,7 +166,10 @@ private:
     std::vector<tok_t> scratch_toks_;
 
     tok_t new_token(tok_t a, tok_t b, bool gap);
-    bool pair_ok(tok_t a, tok_t b) const { return arity_[a] + arity_[b] <= 1; }
+    bool pair_ok(tok_t a, tok_t b) const {
+        if (space_prefix_ && ends_space_[b] && !(all_space_[a] && all_space_[b])) return false;
+        return arity_[a] + arity_[b] <= 1;
+    }
     bool gap_ok(tok_t a, tok_t b) const { return arity_[a] == 0 && arity_[b] == 0; }
     void stretch(slot_t first, slot_t last, slot_t& s, slot_t& e) const;
     void gap_replace(slot_t p, tok_t z);

@@ -47,6 +47,7 @@ class Tokenizer:
         gap_freeze_weight: float = 1.0,
         refine: bool = False,
         refine_trials: int = 0,
+        space_prefix: bool = False,
         min_count: int = 2,
         min_recycle_gain: int = 1,
         max_ops: Optional[int] = None,
@@ -72,6 +73,9 @@ class Tokenizer:
                           the best candidate anyway and undo it unless the encoding got shorter,
                           until this many have failed in a row. Slow for what it finds (about
                           +0.1 points of bytes/token for 4x the refinement time at 32).
+        space_prefix:     no token may end in a space, except a run of spaces: the space always
+                          belongs to what follows (" word", never "word "), one convention
+                          instead of a mix. Tokens still cross words (" of the").
         gaps:             also allow gap actions: 1-gap template tokens like "(_)" (experimental).
                           Encodings are then in Polish (prefix) notation: a template id is
                           followed by the tokens of the unit in its hole.
@@ -104,7 +108,7 @@ class Tokenizer:
         elif pretokenize:
             counts = pretok.count_pieces(docs, pretok.compile_pattern(pretokenize))
             docs, weights = list(counts.keys()), list(counts.values())
-        trainer = _core.Trainer(docs, weights, gaps=gaps)
+        trainer = _core.Trainer(docs, weights, gaps=gaps, space_prefix=space_prefix)
         t_init = time.perf_counter() - t0
         if verbose:
             what = f"{len(docs)} unique words" if pretokenize else f"{len(docs)} docs"
@@ -136,7 +140,7 @@ class Tokenizer:
         if refine:
             refiner = _core.Refiner(docs, ops)
             refiner.run(min_pair_count=min_count, min_gain=min_recycle_gain, threads=threads,
-                        trials=refine_trials)
+                        trials=refine_trials, space_prefix=space_prefix)
             ops, train_tokens, refined = refiner.ops(), refiner.length, refiner.stats()
             refined["seconds"] = round(time.perf_counter() - t0 - t_init - t_train, 3)
             if verbose:
@@ -148,7 +152,7 @@ class Tokenizer:
             print(f"\n[prunedbpe] {len(ops)} ops in {t_train:.1f}s, final vocab {trainer.live_tokens}, "
                   f"bytes/token {n_bytes / max(trainer.length, 1):.3f}", file=sys.stderr)
         meta = dict(
-            vocab_size=vocab_size, recycle=recycle, pretokenize=pretokenize, gaps=gaps, gap_after=gap_after, gap_scale=gap_scale,
+            vocab_size=vocab_size, recycle=recycle, pretokenize=pretokenize, space_prefix=space_prefix, gaps=gaps, gap_after=gap_after, gap_scale=gap_scale,
             gap_freeze_weight=gap_freeze_weight, min_count=min_count, min_recycle_gain=min_recycle_gain,
             max_ops=max_ops, max_bytes=max_bytes, chunk_bytes=chunk_bytes, seed=seed,
             train_bytes=n_bytes, train_tokens=train_tokens, train_seconds=round(t_train + t_init, 3),

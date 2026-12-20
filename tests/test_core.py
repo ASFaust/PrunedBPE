@@ -365,3 +365,26 @@ def test_train_with_refine():
     assert again.encode(text) == ids and again.encode_batch([text[:500]]) == [tok.encode(text[:500])]
     with pytest.raises(ValueError):
         Tokenizer.train([text], 300, refine=True, gaps=True)
+
+
+@pytest.mark.parametrize("kw", [dict(recycle=False), dict(recycle=True), dict(recycle=True, refine=True),
+                                dict(recycle=True, gaps=True)])
+def test_space_prefix(kw):
+    """With space_prefix no token ends in a space, except runs of spaces."""
+    rng = random.Random(7)
+    syl = ["ka", "to", "mi", "ren", "sol", "ta", "ve", "lo", "qu", "ist", "an", "der", "en", "sch"]
+    words = ["".join(rng.choice(syl) for _ in range(rng.randrange(1, 4))) for _ in range(150)]
+    zipf = [1 / (i + 1) for i in range(len(words))]
+    lines = ["    " * rng.randrange(1, 4) + " ".join(rng.choices(words, zipf, k=8)) for _ in range(800)]
+    text = "\n".join(lines).encode()                  # indented lines: runs of spaces before any word
+    tok, trainer = Tokenizer.train([text], 256 + 250, space_prefix=True, _return_trainer=True, **kw)
+    trainer.verify()
+    whole = [v if isinstance(v, bytes) else v[0] + v[1] for v in tok.vocab()]
+    bad = [v for v in whole[256:] if v.endswith(b" ") and v.strip(b" ")]
+    assert not bad, bad[:5]
+    assert any(v.startswith(b" ") and v.strip(b" ") for v in whole)        # " word" tokens exist
+    assert any(len(v) > 1 and not v.strip(b" ") for v in whole)              # runs of spaces allowed
+    assert tok.decode_bytes(tok.encode(text)) == text
+    free = Tokenizer.train([text], 256 + 250, **kw)
+    assert any(v.endswith(b" ") and v.strip(b" ") for v in
+               [v if isinstance(v, bytes) else v[0] + v[1] for v in free.vocab()][256:])

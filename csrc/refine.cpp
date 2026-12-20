@@ -306,7 +306,9 @@ bool Refiner::best_pair(tok_t banned, tok_t& a, tok_t& b, cnt_t& c) {
         a = key_first(key);
         b = key_second(key);
         c = a == b ? cnt / 2 : cnt;
-        if (a == banned || b == banned || c < min_pair_count_) {
+        auto spaces = [&](tok_t t) { return str_[t].find_first_not_of(' ') == std::string::npos; };
+        const bool forbidden = space_prefix_ && str_[b].back() == ' ' && !(spaces(a) && spaces(b));
+        if (a == banned || b == banned || c < min_pair_count_ || forbidden) {
             skipped.push_back(heap_.top());
             heap_.pop();
             continue;
@@ -380,6 +382,7 @@ void Refiner::revert(tok_t k) {
 
 void Refiner::run(const RefineConfig& cfg) {
     min_pair_count_ = cfg.min_pair_count;
+    space_prefix_ = cfg.space_prefix;
     if (!parsed_) {
         initial_parse(cfg.threads);
         stats_.length_before = length_;
