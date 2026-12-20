@@ -14,6 +14,8 @@ prototypes of further rule types (counters). Revived in Dec 2026 from a 2023 pro
   unlock gain, generalization, ...). Frame every new feature as rule type + candidate pattern +
   its full Q̂ terms before writing code. Compare action types only with their full Q̂ (e.g. a gap
   without its freeze cost is scored with a wrong Q̂). No side passes outside the action space.
+- `docs/actions.md`: **every action with its exact cost and estimated future cost**, and its
+  status in the engine and the reference. A new rule type or action gets a row there first.
 - `docs/plan.md`: status of every phase, results, **current state and next steps** (top).
 - `docs/algorithm.md`: how the C++ engine computes things (incremental counts, recycling
   rule, gap tokens, encoding by op-log replay, file format).

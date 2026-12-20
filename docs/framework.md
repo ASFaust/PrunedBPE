@@ -205,6 +205,9 @@ filter without one (4) is a heuristic like a future-cost term and should be stat
 
 ### The complete action list for rules with one argument (agreed 2026-12-20)
 
+The compact list of all actions and their costs is [actions.md](actions.md); this section has
+the reasoning.
+
 Earlier gap versions scored and offered only part of the actions; a rule type must integrate
 with *everything* that exists. Two symbols in the Polish string stand in one of two relations,
 and the counts for them are kept **separately**:
