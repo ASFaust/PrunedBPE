@@ -1,0 +1,32 @@
+run_limited: no systemd user scope; ulimit -v 12G, pinned to cores 150-155
+# code 64 KB vocab 512 merge+rec+gap+count+ext freeze 1.0 sample 1 chunks 1
+# main: train 2.695 val 2.081 bytes/token (higher = better), L 24321, {'add': 256, 'replace': 141}, 25 forks  [339s]
+step	op	kind	rule	occ	frozen	outer	I	A	F	A_val	alt	alt_frozen
+28	add	merge	or	273	0	0	16	0	16	0	add:merge:de	0
+45	add	gap	↵····'␣'········	186	0	186	1	180	-179	72	add:merge:IT	0
+62	add	merge	LE	144	0	0	5	0	5	0	add:merge:ce	0
+92	add	merge	·S	95	0	0	1	0	1	0	add:merge:·#··0x	0
+130	add	merge	""	73	0	0	1	0	1	0	add:merge:↵↵····	0
+173	add	merge	it	54	0	0	1	0	1	0	add:merge:return·	0
+200	add	merge	to·	46	0	0	0	0	0	0	add:merge:one	0
+226	add	gap	·->·LATIN·SMALL·LETTER·␣·WITH	42	0	14	1	-3	4	73	add:merge:·->·ARABIC·	0
+231	add	merge	None	41	0	0	1	0	1	0	add:merge:BOX	0
+276	add	merge	roo	34	0	0	0	0	0	0	add:merge:def	0
+298	add	gap	3␣·->·	32	0	0	0	10	-10	-18	add:gap:2␣·->·	0
+299	add	gap	2␣·->·	32	0	0	1	10	-9	-18	add:merge:is	0
+304	add	gap	A␣E	40	9	28	10	85	-75	62	add:merge:root	0
+311	add	merge	por	30	0	0	0	0	0	0	add:merge:ode	0
+315	add	gap	·->·LATIN·CAPITAL·LETTER·␣·WITH	30	0	0	-1	10	-11	-8	add:gap:I␣E	1
+316	replace	gap	I␣E	31	1	19	1	4	-3	0	replace:gap:6␣·->·LATIN·SMALL·LETTER·	0
+317	add	gap	6␣·->·LATIN·SMALL·LETTER·	30	0	0	0	8	-8	-18	add:gap:4␣·->·LATIN·CAPITAL·LETTER·	0
+318	add	gap	4␣·->·LATIN·CAPITAL·LETTER·	30	0	0	0	8	-8	-18	add:gap:1␣·->·CONTROL·CHARACTER↵····'\x1	0
+319	add	gap	1␣·->·CONTROL·CHARACTER↵····'\x1	30	0	0	0	26	-26	0	add:gap:0␣·->·CONTROL·CHARACTER	0
+320	replace	gap	0␣·->·CONTROL·CHARACTER	32	0	26	3	0	3	0	replace:merge:):↵····	0
+335	add	gap	F␣·->·	28	0	0	1	6	-5	-18	add:merge:to	0
+345	add	merge	_tk	26	0	0	0	0	0	0	add:merge:↵····'\x0	0
+365	add	gap	a␣t	25	0	0	0	-29	29	-39	add:gap:[␣]	0
+366	add	gap	[␣]	25	0	0	1	3	-2	-10	add:merge:NTP	0
+371	add	merge	type	24	0	0	0	11	-11	40	add:merge:_t	0
+# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val  [728s]
+# gap    n  14  I    +1.3  frozen    0.7  outer   19.5  F   -21.4  A   +22.7  A>0 0.79  A_val    +4.3
+# merge  n  11  I    +2.3  frozen    0.0  outer    0.0  F    +1.3  A    +1.0  A>0 0.09  A_val    +3.6

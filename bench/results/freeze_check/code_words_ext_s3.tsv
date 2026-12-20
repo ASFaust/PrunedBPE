@@ -1,0 +1,52 @@
+run_limited: no systemd user scope; ulimit -v 12G, pinned to cores 180-185
+# code 64 KB vocab 512 merge+rec+gap+count+ext freeze 1.0 words sample 3 chunks 1
+# main: train 2.707 val 2.052 bytes/token (higher = better), L 24214, {'add': 256, 'replace': 116}, 44 forks  [301s]
+step	op	kind	rule	occ	frozen	outer	I	A	F	A_val	alt	alt_frozen
+26	add	merge	·s	298	0	0	5	0	5	0	add:merge:lo	0
+49	add	merge	ing	178	0	0	2	0	2	0	add:merge:st	0
+77	add	merge	ion	128	0	0	-2	0	-2	0	add:gap:(␣,	3
+78	add	gap	(␣,	130	3	25	4	69	-65	-16	add:merge:one	0
+103	add	gap	↵↵···␣·	96	0	78	1	103	-102	-107	add:merge:·in	0
+121	add	merge	·None	84	0	0	0	0	0	0	add:merge:·e	0
+155	add	merge	back	63	0	0	0	0	0	0	add:merge:ex	0
+161	add	gap	↵·······␣._	61	0	0	1	14	-13	0	add:merge:·st	0
+165	add	gap	·0␣0	58	0	29	1	-30	31	0	add:merge:·except	0
+178	add	gap	↵···········␣._	55	0	0	1	11	-10	1	add:merge:move	0
+183	add	gap	(␣):	53	0	0	-36	0	-36	0	add:gap:·␣·	36
+184	add	gap	·␣·	89	36	17	37	-16	53	-33	add:merge:·"""	0
+188	replace	gap	↵·······␣·	56	0	20	5	15	-10	9	replace:merge:·sock	0
+191	add	gap	↵···········␣·	51	0	23	1	3	-2	-35	add:merge:rocess	0
+195	add	merge	get	49	0	0	0	0	0	0	add:gap:.␣_	0
+196	add	gap	.␣_	69	0	0	21	39	-18	-83	add:merge:·as	0
+217	add	gap	····␣·	43	0	1	-80	-20	-60	-6	add:count:×3	48
+218	add	gap	,␣·	51	0	35	9	-1	10	-7	add:merge:ize	0
+229	add	merge	am	41	0	0	0	0	0	0	add:gap:.␣·	0
+230	add	gap	.␣·	41	0	4	0	-2	2	39	add:gap:(␣._	0
+231	add	gap	(␣._	41	0	0	0	11	-11	-7	add:ext:(␣):↵·······	0
+239	add	count	×3	69	0	0	41	29	12	192	add:merge:·e	0
+253	add	gap	lo␣ing	38	0	0	1	-5	6	-28	add:merge:·watcher	0
+261	add	merge	·try	36	0	0	0	0	0	0	add:merge:ul	0
+262	replace	gap	↵·······␣:	38	0	0	2	13	-11	30	replace:merge:ul	0
+265	add	gap	·␣,	36	0	0	1	5	-4	0	add:merge:arning	0
+273	add	gap	·if␣._	35	0	0	-18	8	-26	-29	add:gap:d␣_	18
+274	add	gap	d␣_	53	18	0	19	-20	39	-17	add:merge:ith	0
+285	add	gap	ct␣_	33	0	16	0	8	-8	-8	add:gap:·is␣·None	0
+286	add	gap	·is␣·None	33	0	0	-1	7	-8	7	add:gap:·␣w	1
+287	add	gap	·␣w	34	1	0	2	8	-6	19	add:merge:·Th	0
+292	add	gap	._␣_	33	0	0	1	8	-7	-4	add:merge:us	0
+296	add	merge	None	32	0	0	1	0	1	0	add:merge:·callback	0
+298	replace	gap	,␣,	38	0	5	7	8	-1	-6	replace:merge:ime	0
+307	replace	gap	_␣_	39	0	0	8	14	-6	14	replace:merge:ase	0
+309	add	gap	·␣al	31	0	15	1	-21	22	-9	add:merge:TER	0
+318	add	gap	a␣e	30	0	0	1	5	-4	89	add:merge:·LET	0
+332	replace	gap	↵···␣0	29	0	0	0	-29	29	0	replace:gap::␣3	0
+333	add	gap	:␣3	29	0	0	0	-29	29	0	add:ext:,␣·GREEK	0
+341	add	gap	(␣)	28	0	0	0	3	-3	6	add:ext:loop.␣_	0
+345	add	merge	·logger	27	0	0	0	0	0	0	add:merge:·de	0
+346	replace	gap	↵···········␣.	29	0	0	2	-12	14	-12	replace:merge:·de	0
+350	add	gap	):␣·"""	27	0	0	0	2	-2	38	add:gap:at␣_	0
+351	add	gap	at␣_	27	0	0	1	2	-1	4	add:merge:waitpid	0
+# kind: n, mean I, mean frozen (= Q̂'s F at weight 1), mean true F, mean A, share A>0, mean A_val  [1041s]
+# gap    n  33  I    -0.2  frozen    1.8  outer    8.1  F    -5.4  A    +5.2  A>0 0.64  A_val    -4.6
+# count  n   1  I   +41.0  frozen    0.0  outer    0.0  F   +12.0  A   +29.0  A>0 1.00  A_val  +192.0
+# merge  n  10  I    +0.6  frozen    0.0  outer    0.0  F    +0.6  A    +0.0  A>0 0.00  A_val    +0.0

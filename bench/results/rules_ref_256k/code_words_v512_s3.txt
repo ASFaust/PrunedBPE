@@ -4,3 +4,5 @@ merge                          val 2.084  train 2.208  live {'merge': 256}  adds
 merge+rec                      val 2.139  train 2.301  live {'merge': 256}  adds 256 replaces 101  [658s]
 merge+rec+gap                  val 2.131  train 2.338  live {'merge': 220, 'gap': 36}  adds 256 replaces 90  [767s]
 merge+rec+count                val 2.145  train 2.304  live {'merge': 255, 'count': 1}  adds 256 replaces 100  [630s]
+merge+rec+gap+count            val 2.136  train 2.341  live {'merge': 218, 'gap': 37, 'count': 1}  adds 256 replaces 92  [844s]
+    ·0␣0  ····␣·  ·␣·  ,␣·  (␣,  ↵···␣0  :␣0  ↵···␣u  ·'␣'  )␣·self  )␣·def  GREEK␣·LETTER  s␣·  ·······␣·  ):␣·"""  (␣.  ATIN␣·LETTER  .␣_  ↵·······␣·  :␣·self  ×3  ↵···␣x  ):␣·self  (␣)  ↵···········␣·  ↵·······␣·self  (␣._  ·␣_  a␣e  ·␣a  ·=␣.  d␣_  '␣0  ·␣e  ·␣E  ↵·······␣._  te␣t  U␣LE

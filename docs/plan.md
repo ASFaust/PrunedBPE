@@ -69,12 +69,68 @@ training encoding; advantage > 0 = taking the rule made the final encoding short
   the reference (the engine allows token + template), but only argument–constant pairs are
   counted; (b) "would still be merged" uses the count of the last merge given the free slots,
   which becomes the largest count when the vocab is full, so the freeze cost vanishes in the
-  replace phase. Both exist as config flags `outer` / `rcut` (off by default); results pending.
+  replace phase. Both exist as config flags `outer` / `rcut` (off by default).
+
+### Result: pricing the dead end vs removing it (64 KB, vocab 512, contiguous samples)
+
+Held-out bytes/token relative to merges + recycling, mean ± sd over 5 samples (higher = better);
+all rows are merges + recycling + gaps + counters with the freeze cost.
+Logs: `bench/results/rules_ref_variants/`, `rules_ref_ext/`, `freeze_check/*_outer_rcut_*`, `*_ext_*`.
+
+| | code | code, words | prose | prose, words |
+|---|---|---|---|---|
+| baseline | −0.1 ± 0.5% | −0.4 ± 0.9% | +0.1 ± 0.2% | +0.2 ± 0.3% |
+| `outer` (count the unit's outer pairs) | −0.1 ± 0.4% | +0.1 ± 1.0% | 0.0 ± 0.1% | +0.4 ± 0.1% |
+| `ext` (extension merges) | 0.0 ± 0.4% | +0.2 ± 0.9% | +0.1 ± 0.3% | +0.3 ± 0.3% |
+| `ext` + `outer` | −0.1 ± 0.4% | +0.3 ± 0.7% | 0.0 ± 0.1% | +0.4 ± 0.2% |
+
+Rollouts for the gaps the policy takes (totals over 3 samples, tokens; advantage > 0 = right):
+
+| | gaps | true future cost | advantage, training | advantage, held-out |
+|---|---|---|---|---|
+| code, baseline | 31 | +883 | −849 | −126 |
+| code, `outer` + `rcut` | 27 | +285 | −330 | −57 |
+| code, `ext` | 31 | −123 | +187 | +157 |
+| code + words, baseline | 87 | −1346 | +1486 | −995 |
+| code + words, `outer` + `rcut` | 82 | −896 | +1081 | −248 |
+| code + words, `ext` | 78 | −769 | +822 | +1227 |
+
+- `rcut` changes nothing (identical results in 3 of 4 groups).
+- `outer` removes two thirds of the unpredicted cost on code by selection, but the estimate is
+  still 21 tokens against a true 285: the cost is chains of future merges, which current pair
+  counts do not show.
+- **`ext` turns gap decisions from net losses into net gains, on training and on held-out text.**
+  With extensions the dead end is gone and the future cost of a gap is negative on average.
+  Up to 20 extension rules are learned on code with word boundaries, few elsewhere.
+- End to end against merges + recycling everything is still within the spread at this size.
+- Reference limitation: removing an `ext` rule inlines it flat (not back to head + neighbour),
+  so its removal cost is pessimistic.
+
+### Result: chunked samples and chunk frequency (64 KB as 32 chunks)
+
+`--chunks 32`, configs with `dfM` (a candidate must occur in >= M chunks). Logs:
+`bench/results/rules_ref_chunks/`. Held-out relative to merges + recycling, mean ± sd, 5 samples:
+
+| | code | code, words | prose | prose, words |
+|---|---|---|---|---|
+| merges + recycling, df2 | +0.1 ± 0.4% | +0.1 ± 0.1% | 0.0 ± 0.0% | 0.0 ± 0.0% |
+| + gaps + counters | −0.2 ± 0.5% | +0.4 ± 1.4% | +0.1 ± 0.2% | +0.3 ± 0.2% |
+| + gaps + counters, df2 | 0.0 ± 0.5% | +0.4 ± 1.3% | +0.1 ± 0.2% | +0.3 ± 0.2% |
+| + gaps + counters, df4 | 0.0 ± 0.4% | +0.5 ± 0.9% | +0.1 ± 0.2% | +0.3 ± 0.2% |
+
+- Chunk frequency is not a lever at this size: it lowers the training fit on code (up to −4%)
+  without helping held-out; on prose every candidate already occurs in several chunks.
+- Chunked samples are less erratic (held-out code 1.95–2.24 across samples instead of
+  1.49–2.28) and should be the default for small-sample experiments.
+- Code at 64 KB overfits regardless: training is 16–21% above held-out (prose: 1–2%). The
+  reference regime is too small to settle generalization on code.
 
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie
 in the reference. In order:
+
+Status: 1 done (helps, see above), 2 done (chunks yes, chunk frequency no), 3 is next.
 
 1. **Extension merges in the reference**: a merge of a token with a unit that has an argument,
    keyed by the head (`[G x] C` → template `A x B C`, and `C [G x]`). Removes the dead end at

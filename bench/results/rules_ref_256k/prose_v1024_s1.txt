@@ -1,3 +1,4 @@
 run_limited: no systemd user scope; ulimit -v 6G, pinned to cores 118
 prose: train 256 KB, val 256 KB, vocab 1024, sample 1  (val bytes/token, higher = better)
 merge                          val 2.594  train 2.770  live {'merge': 768}  adds 768 replaces 0  [210s]
+merge+rec                      val 2.639  train 2.835  live {'merge': 768}  adds 768 replaces 185  [3058s]
