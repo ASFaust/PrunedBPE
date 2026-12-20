@@ -1,0 +1,8 @@
+run_limited: no systemd user scope; ulimit -v 4G, pinned to cores 109
+code: train 64 KB, val 64 KB, vocab 512, word boundaries, sample 4  (val bytes/token, higher = better)
+merge                          val 1.853  train 2.476  live {'merge': 256}  adds 256 replaces 0  [15s]
+merge+rec                      val 1.887  train 2.631  live {'merge': 256}  adds 256 replaces 134  [135s]
+merge+rec+gap                  val 1.858  train 2.714  live {'merge': 219, 'gap': 37}  adds 256 replaces 121  [186s]
+merge+rec+count                val 1.890  train 2.630  live {'merge': 254, 'count': 2}  adds 256 replaces 132  [150s]
+merge+rec+gap+count            val 1.860  train 2.711  live {'merge': 220, 'gap': 35, 'count': 1}  adds 256 replaces 117  [199s]
+    (␣,  ):␣·  ↵·······␣.  (␣._  tk␣call  _␣__  w␣·'  )␣·def  subwidget␣list  ·=␣dummy  ,␣,  ↵␣class  stroy␣physically  ·master␣·de  ,␣kw  .␣_  .␣·  ·␣·  s␣·  ×4  ↵···␣·_  ,␣t  ↵·······␣._  ·␣a  ·␣,  p␣(  ·␣r  lo␣ing  ,␣={}  ↵·······␣·self  )␣·  _␣a  ,␣):  _␣o  ↵···········␣._  h␣')

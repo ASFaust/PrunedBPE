@@ -4,40 +4,53 @@ Goal: make PrunedBPE usable (clean API, fast training) and explore tokens beyond
 within one formulation ([framework.md](framework.md)): Polish-notation tokens, learned as an MDP
 with a least-estimated-cost policy.
 
-## Current state and next steps (2026-12-20, handoff to the research server)
+## Current state and next steps (2026-12-20, on the research server)
 
 Done and on `master`: fast incremental engine with recycling, Python API, gap tokens (+ freeze
 cost), native multithreaded GPT-2 pretokenizer, visualization, structure-level prototypes, and
 the agreed framing in [framework.md](framework.md).
 
+Server setup: `venv/` is a uv-managed Python 3.12.3 (`uv venv --python 3.12.3 venv`). CPU caps
+work without systemd (`bench/run_limited.sh` pins with taskset; `threads=0` never means all
+cores). **The code corpus here differs from the original PC's**: it is a shuffle of the
+interpreter's stdlib files, and uv's 3.12.3 ships another file set than Ubuntu's. Prose
+reproduces exactly (merge: 1.988); code numbers from before the move (e.g. 2.081) are a
+different sample. Compare only within one run.
+
 In progress: **counters as learnable rules** (`R_n(x) = x … x`, n <= K), developed in the
 reference implementation `experiments/rules/rules.py` (Python, full recount per step, exact
-simulated replace; plain BPE matches the C++ engine exactly). Results so far:
-`bench/results/rules_ref.txt` (64 KB, vocab 512, held-out bytes/token, higher = better):
+simulated replace; plain BPE matches the C++ engine exactly).
 
-| | code | code, word boundaries |
-|---|---|---|
-| merges | 2.081 | 1.926 |
-| + recycling | 2.162 | 1.981 |
-| + gaps + counters, with freeze cost | 2.173 | 1.980 |
-| (ablation) + gaps + counters, no freeze cost | 1.928 | 1.669 |
+### Result: reference, 64 KB, vocab 512, 5 samples (step 1, done)
 
-That run added the freeze cost only in the last config, so its other gap/counter rows scored
-arity-1 rules with a wrong cost; it was stopped before prose. The configs are fixed now (freeze
-cost always on with gaps/counters, `nofreeze` = ablation). Counters were barely learned (<= 1
-live), so 64 KB may simply have too few runs.
+Freeze cost on for every arity-1 rule. `--sample 0..4` (0 = start of the files, others random
+offsets), logs in `bench/results/rules_ref_samples/`. Change in held-out bytes/token relative to
+merges + recycling on the same sample, mean ± sd over the 5 samples (higher = better):
+
+| | code | code, words | prose | prose, words |
+|---|---|---|---|---|
+| merges only | −1.1 ± 1.5% | −1.0 ± 1.5% | −1.4 ± 0.9% | −1.2 ± 0.6% |
+| + gaps | −0.2 ± 0.4% | −0.7 ± 1.0% | +0.1 ± 0.2% | +0.2 ± 0.3% |
+| + counters | +0.1 ± 0.2% | +0.4 ± 0.4% | 0.0 ± 0.0% | 0.0 ± 0.1% |
+| + gaps + counters | −0.1 ± 0.5% | −0.4 ± 0.9% | +0.1 ± 0.2% | +0.2 ± 0.3% |
+
+- Gaps and counters do not beat merges + recycling at this size: all within the spread.
+- Counters are barely learned (<= 2 live on code, ~0 on prose). `R_2` on a one-token unit has
+  gain 0, so counters only pay for n >= 3 or nested units.
+- Gaps on plain code make the *training* encoding longer too (−0.4%): more actions should not
+  make a least-cost policy worse on its own objective, so Q̂ for gaps is still too optimistic
+  there (freeze cost underestimates).
+- Gaps on code with word boundaries: training +2.5%, held-out −0.7% (18–35 live gaps): a
+  generalization / parse-mismatch problem, not a freeze-cost one.
+- Absolute held-out numbers vary 1.49–2.28 across code samples: only paired comparisons count.
 
 Next steps, in order:
-1. Rerun the reference with the fixed configs on the server (code and prose, with and without
-   word boundaries), e.g.
-   `MEM=4G CPUS=1 bench/run_limited.sh python experiments/rules/rules.py --corpus code --kb 64`
-   (~2 min per config at 64 KB; one process per corpus/mode can run in parallel). Question:
-   do gaps and counters, each scored with the freeze cost, beat merges + recycling? If close,
-   repeat on a second sample or larger data before deciding (64 KB is noisy).
+1. ~~Rerun the reference with the fixed configs~~ (done, above). Open: one round at 256 KB to see
+   whether counters appear with more data.
 2. Settle the scoring in the reference: check the freeze-cost estimate against the true effect
-   (simulate both ways, compare the length a few steps later); add the missing terms (edge pairs
-   of counter runs, document frequency instead of min count); compare a sampled unlock
-   estimate with the exact simulated one.
+   (simulate both ways, compare the length a few steps later), starting from the two cases
+   above; add the missing terms (edge pairs of counter runs, document frequency instead of min
+   count); compare a sampled unlock estimate with the exact simulated one.
 3. Only then the efficient implementation in the engine: a run histogram `H[x][L]` gives the
    exact gain of every `R_n` in O(K) per step and stays consistent with run-aware `(x, x)` pair
    counts; removal cost as a running sum per counter; freeze cost at run edges and unlock gain

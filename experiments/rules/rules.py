@@ -28,6 +28,7 @@ full phase: replace if that net gain >= min_gain.
 """
 import argparse
 import os
+import random
 import sys
 import time
 from collections import defaultdict
@@ -430,13 +431,24 @@ def main():
                     help="'+'-joined: merge, rec, gap, count; nofreeze = ablation without the freeze cost")
     ap.add_argument("--freeze", type=float, default=1.0, help="freeze cost weight (1 = one token per lost merge)")
     ap.add_argument("--words", action="store_true", help="merges never cross GPT-2 word boundaries")
+    ap.add_argument("--sample", type=int, default=0,
+                    help="which sample: 0 = the start of the files, s > 0 = at random offsets (seed s)")
     ap.add_argument("--show", type=int, default=24)
     args = ap.parse_args()
     root = os.path.join(os.path.dirname(__file__), "..", "..", "data")
-    train = open(os.path.join(root, f"{args.corpus}_train.txt"), "rb").read(args.kb * 1024)
-    val = open(os.path.join(root, f"{args.corpus}_val.txt"), "rb").read(args.val_kb * 1024)
+    rng = random.Random(args.sample)
+
+    def read(name, kb):
+        path = os.path.join(root, f"{args.corpus}_{name}.txt")
+        with open(path, "rb") as f:
+            if args.sample:
+                f.seek(rng.randrange(max(1, os.path.getsize(path) - kb * 1024)))
+            return f.read(kb * 1024)
+
+    train, val = read("train", args.kb), read("val", args.val_kb)
     print(f"{args.corpus}: train {args.kb} KB, val {args.val_kb} KB, vocab {args.vocab}"
-          f"{', word boundaries' if args.words else ''}  (val bytes/token, higher = better)")
+          f"{', word boundaries' if args.words else ''}, sample {args.sample}"
+          f"  (val bytes/token, higher = better)")
     for cfg in args.configs:
         f = set(cfg.split("+"))
         t0 = time.perf_counter()
