@@ -33,8 +33,10 @@ tok = Tokenizer.load("tok.json")
 `train` takes paths, `str`/`bytes`, or an iterable of those (one document each; pairs never
 cross documents). Options:
 - `pretokenize="gpt2"` (or your own regex): split into words first, so tokens never cross word
-  boundaries. Training then runs on the unique words weighted by count. 200 MB of text trains in
-  about 17 s with 0.4 GB of memory, almost all of it spent in the regex.
+  boundaries. Training then runs on the unique words weighted by count. The GPT-2 pattern runs in
+  C++ (an exact, multithreaded reimplementation of the Python regex): 200 MB of text trains in
+  under 3 s with 0.3 GB of memory (4 threads, vocab 32768). Custom regexes use Python's `re`.
+- `threads`: threads for pretokenization (0 = all cores).
 - `recycle=False` for plain BPE.
 - `min_count`: every token covers at least this many occurrences when created.
 - `max_bytes` / `chunk_bytes` / `seed`: train on a random sample.
@@ -95,7 +97,8 @@ steps.
 ## Layout
 
 ```
-csrc/          C++ core: trainer (incremental engine), encoder (op-log replay), bindings
+csrc/          C++ core: trainer (incremental engine), encoder (op-log replay), pretokenizer, bindings
+tools/         generator for the Unicode tables of the C++ pretokenizer
 python/        the prunedbpe package (Tokenizer, corpus loading/sampling)
 tests/         pytest suite (plain mode is checked op by op against a naive reference)
 bench/         data preparation, benchmarks, run_limited.sh (resource caps)

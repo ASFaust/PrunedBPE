@@ -3,6 +3,7 @@
 #include <pybind11/stl.h>
 
 #include "encoder.h"
+#include "pretokenize.h"
 #include "trainer.h"
 
 namespace py = pybind11;
@@ -30,6 +31,41 @@ PYBIND11_MODULE(_core, m) {
     m.attr("MERGE") = int(MERGE);
     m.attr("DELETE") = int(DELETE);
     m.attr("GAP") = int(GAP);
+
+    m.def(
+        "gpt2_split",
+        [](py::bytes data) {
+            std::string_view v = data;
+            std::vector<std::pair<size_t, size_t>> out;
+            gpt2_split(v, out);
+            py::list res;
+            for (auto [o, l] : out) res.append(py::bytes(v.data() + o, l));
+            return res;
+        },
+        "data"_a);
+    m.def(
+        "gpt2_count",
+        [](py::list docs, int threads, size_t region_bytes) {
+            std::vector<std::string_view> views;  // the list keeps the bytes objects alive
+            for (auto d : docs) {
+                char* p;
+                Py_ssize_t n;
+                if (PyBytes_AsStringAndSize(d.ptr(), &p, &n) != 0) throw py::error_already_set();
+                views.emplace_back(p, size_t(n));
+            }
+            std::vector<std::pair<std::string_view, int64_t>> counts;
+            {
+                py::gil_scoped_release release;
+                counts = gpt2_count(views, threads, region_bytes);
+            }
+            py::list pieces, cs;
+            for (const auto& [k, c] : counts) {
+                pieces.append(py::bytes(k.data(), k.size()));
+                cs.append(c);
+            }
+            return py::make_tuple(pieces, cs);
+        },
+        "docs"_a, "threads"_a = 0, "region_bytes"_a = 0);
 
     py::class_<Trainer>(m, "Trainer")
         .def(py::init<const std::vector<std::string>&, const std::vector<int64_t>&, bool>(), "docs"_a,
@@ -95,6 +131,10 @@ PYBIND11_MODULE(_core, m) {
             for (const auto& s : e.vocab()) out.append(py::bytes(s));
             return out;
         })
+        .def("encode_pretokenized", &Encoder::encode_pretokenized, "data"_a,
+             py::call_guard<py::gil_scoped_release>())
+        .def("encode_batch_pretokenized", &Encoder::encode_batch_pretokenized, "data"_a, "threads"_a = 0,
+             py::call_guard<py::gil_scoped_release>())
         .def("ext_to_int", &Encoder::ext_to_int)
         .def("arities", &Encoder::arities)
         .def("prefixes", [](const Encoder& e) {

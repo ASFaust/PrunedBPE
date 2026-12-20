@@ -29,6 +29,7 @@ class Tokenizer:
         self.meta = dict(meta or {})
         self.pretokenize = pretokenize  # regex (or a name from pretokenize.PATTERNS), None = off
         self._pattern = pretok.compile_pattern(pretokenize) if pretokenize else None
+        self._native = pretok.is_native(pretokenize)  # GPT-2 pattern: split in C++
         self._cache: dict = {}
 
     # ------------------------------------------------------------------ training
@@ -49,6 +50,7 @@ class Tokenizer:
         max_bytes: Optional[int] = None,
         chunk_bytes: int = 1 << 16,
         seed: int = 0,
+        threads: int = 0,
         verbose: bool = False,
         progress_every: int = 200,
         _return_trainer: bool = False,
@@ -69,6 +71,7 @@ class Tokenizer:
         min_recycle_gain: minimum length reduction for a recycle; larger values stop training sooner.
         max_ops:          cap on the number of merge/delete ops.
         max_bytes:        train on a random sample of this many bytes (chunks of chunk_bytes).
+        threads:          threads for pretokenization (0 = all cores). Training itself is sequential.
         """
         if gaps and pretokenize:
             raise ValueError("gaps=True needs tokens across word boundaries; don't combine with pretokenize")
@@ -76,7 +79,9 @@ class Tokenizer:
         n_bytes = sum(len(d) for d in docs)
         t0 = time.perf_counter()
         weights = []
-        if pretokenize:
+        if pretokenize and pretok.is_native(pretokenize):
+            docs, weights = _core.gpt2_count(docs, threads)
+        elif pretokenize:
             counts = pretok.count_pieces(docs, pretok.compile_pattern(pretokenize))
             docs, weights = list(counts.keys()), list(counts.values())
         trainer = _core.Trainer(docs, weights, gaps=gaps)
@@ -121,6 +126,8 @@ class Tokenizer:
     def encode(self, data: Union[str, bytes]) -> List[int]:
         if self._pattern is None:
             return self._encoder.encode(data)
+        if self._native:
+            return self._encoder.encode_pretokenized(data)
         if isinstance(data, str):
             data = data.encode("utf-8")
         pieces = pretok.split(data, self._pattern)
@@ -137,6 +144,8 @@ class Tokenizer:
         return out
 
     def encode_batch(self, data: Iterable[Union[str, bytes]], threads: int = 0) -> List[List[int]]:
+        if self._native:
+            return self._encoder.encode_batch_pretokenized(list(data), threads)
         if self._pattern is not None:
             return [self.encode(d) for d in data]
         return self._encoder.encode_batch(list(data), threads)

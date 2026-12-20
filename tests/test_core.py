@@ -210,3 +210,32 @@ def test_chunked_piece_counts_match_unchunked():
         for cs in (1, 7, 50, 1000):
             for margin in (1, 2, 5, 4096):
                 assert pretok.count_pieces([d], pat, chunk_bytes=cs, margin=margin) == ref
+
+
+def test_native_gpt2_split_matches_python_regex():
+    from prunedbpe import pretokenize as pretok
+    pat = pretok.compile_pattern("gpt2")
+    atoms = ["a", "é", "日本", "x_y", "__", "1", "٣", "½", "'s", "'re", "'ll", "'S", "'", " ", "  ", "\n",
+             "\r\n", "\u00a0", "\u3000", ".", "(", "😀", "\u0301", " 's", " 'x"]
+    bad = [b"\xff", b"\xc0\xaf", b"\xe2\x82", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\x80", b"\xf0\x9f\x98"]
+    rng = random.Random(0)
+    for _ in range(3000):
+        d = b"".join(rng.choice(bad) if rng.random() < 0.1 else rng.choice(atoms).encode()
+                     for _ in range(rng.randint(0, 25)))
+        assert _core.gpt2_split(d) == pretok.split(d, pat), d
+        # counting cuts documents into regions; tiny regions put cuts everywhere possible
+        ref = pretok.count_pieces([d, d[: len(d) // 2]], pat)
+        for region in (1, 5):
+            p, c = _core.gpt2_count([d, d[: len(d) // 2]], 3, region)
+            assert dict(zip(p, c)) == ref
+
+
+def test_native_and_python_pretokenization_agree():
+    text = ("def __init__(self, x):\n        return self.value[x]  # it's 2026\n" * 40
+            + "naïve café, über alles. " * 30)
+    from prunedbpe.pretokenize import GPT2
+    a = Tokenizer.train(text, 400, pretokenize="gpt2")
+    b = Tokenizer.train(text, 400, pretokenize=GPT2 + "|(?!)")  # same pattern, forces the Python path
+    assert a.ops == b.ops
+    assert a.encode(text) == b.encode(text)
+    assert a.encode_batch([text, "x"]) == [a.encode(text), a.encode("x")]

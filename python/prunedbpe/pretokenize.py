@@ -1,5 +1,8 @@
 """Optional word-level pretokenization.
 
+The GPT-2 pattern runs in C++ (exact reimplementation, csrc/pretokenize.cpp, multithreaded);
+the Python implementation here is the reference and handles custom patterns.
+
 Text is split into pieces (words with their leading space, numbers, punctuation runs,
 whitespace) and tokens never cross piece boundaries. Training then only needs the unique
 pieces with their counts, which is much smaller than the corpus.
@@ -18,6 +21,11 @@ from typing import Dict, Iterable, List
 GPT2 = r"""'s|'t|'re|'ve|'m|'ll|'d| ?[^\W\d_]+| ?\d+| ?(?:[^\s\w]|_)+|\s+(?!\S)|\s+|[\s\S]"""
 
 PATTERNS: Dict[str, str] = {"gpt2": GPT2}
+
+
+def is_native(name_or_regex) -> bool:
+    """True if the pattern is the GPT-2 one, which has an exact C++ implementation."""
+    return bool(name_or_regex) and PATTERNS.get(name_or_regex, name_or_regex) == GPT2
 
 
 def compile_pattern(name_or_regex: str) -> "re.Pattern[str]":

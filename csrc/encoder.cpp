@@ -1,5 +1,10 @@
 #include "encoder.h"
 
+#include <string_view>
+#include <unordered_map>
+
+#include "pretokenize.h"
+
 #include <algorithm>
 #include <limits>
 #include <queue>
@@ -271,7 +276,32 @@ std::vector<int32_t> Encoder::encode(const std::string& text) const {
     return ids;
 }
 
-std::vector<std::vector<int32_t>> Encoder::encode_batch(const std::vector<std::string>& texts, int threads) const {
+std::vector<int32_t> Encoder::encode_pretokenized(const std::string& text) const {
+    std::vector<std::pair<size_t, size_t>> pieces;
+    gpt2_split(text, pieces);
+    std::unordered_map<std::string_view, std::pair<size_t, size_t>> cache;  // piece -> (start, len) in out
+    std::vector<int32_t> out;
+    out.reserve(text.size() / 3 + 1);
+    for (const auto& [o, l] : pieces) {
+        const std::string_view piece(text.data() + o, l);
+        auto it = cache.find(piece);
+        if (it != cache.end()) {
+            const auto [st, ln] = it->second;
+            for (size_t k = 0; k < ln; ++k) {
+                const int32_t v = out[st + k];  // copy first: push_back may reallocate
+                out.push_back(v);
+            }
+            continue;
+        }
+        const std::vector<int32_t> ids = encode(std::string(piece));
+        cache.emplace(piece, std::make_pair(out.size(), ids.size()));
+        out.insert(out.end(), ids.begin(), ids.end());
+    }
+    return out;
+}
+
+template <class F>
+static std::vector<std::vector<int32_t>> parallel_map(const std::vector<std::string>& texts, int threads, F f) {
     std::vector<std::vector<int32_t>> out(texts.size());
     if (threads <= 0) threads = int(std::max(1u, std::thread::hardware_concurrency()));
     threads = std::max(1, std::min<int>(threads, int(texts.size())));
@@ -280,7 +310,7 @@ std::vector<std::vector<int32_t>> Encoder::encode_batch(const std::vector<std::s
     for (int w = 0; w < threads; ++w) {
         pool.emplace_back([&, w] {
             try {
-                for (size_t i = w; i < texts.size(); i += threads) out[i] = encode(texts[i]);
+                for (size_t i = w; i < texts.size(); i += threads) out[i] = f(texts[i]);
             } catch (...) {
                 errors[w] = std::current_exception();
             }
@@ -294,6 +324,15 @@ std::vector<std::vector<int32_t>> Encoder::encode_batch(const std::vector<std::s
 
 // Prefix order: a template opens a hole (its suffix is pending) that the next unit fills; a plain
 // token completes the current unit and thereby closes all pending holes of the chain.
+std::vector<std::vector<int32_t>> Encoder::encode_batch(const std::vector<std::string>& texts, int threads) const {
+    return parallel_map(texts, threads, [this](const std::string& t) { return encode(t); });
+}
+
+std::vector<std::vector<int32_t>> Encoder::encode_batch_pretokenized(const std::vector<std::string>& texts,
+                                                                     int threads) const {
+    return parallel_map(texts, threads, [this](const std::string& t) { return encode_pretokenized(t); });
+}
+
 std::string Encoder::decode(const std::vector<int32_t>& ids) const {
     std::string out;
     std::vector<int32_t> open;

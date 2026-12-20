@@ -21,8 +21,13 @@ Pretokenization (done): GPT-2-style regex (lossless on arbitrary bytes), trainin
 words weighted by count, streamed counting (bounded memory), cached per-word encoding. Plain mode
 then matches HF `tokenizers` to 3 decimals; recycling adds +0.2% to +2.0%.
 
-Open: a shortest-segmentation encoder as a comparison; faster regex splitting (now ~90% of
-training time on large corpora; could move to C++ or run in parallel).
+Native pretokenizer (done): the GPT-2 pattern as a hand-written scanner in C++, character classes
+generated from Python's `re` (tools/gen_unicode_tables.py), invalid UTF-8 handled like
+surrogateescape. Verified piece-for-piece against the Python regex (fuzzing + full corpora).
+Counting runs on parallel regions cut where no piece can span. 200 MB prose: 17.5 s → 2.9 s total.
+
+Open: a shortest-segmentation encoder as a comparison; a persistent (shared) piece cache for
+encode_batch on many small documents.
 
 ## Phase 3: gap tokens (v1 done, experimental)
 

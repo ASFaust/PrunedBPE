@@ -29,6 +29,11 @@ public:
     std::vector<std::vector<int32_t>> encode_batch(const std::vector<std::string>& texts, int threads) const;
     std::string decode(const std::vector<int32_t>& ids) const;
 
+    // With GPT-2-style pretokenization: split, encode every distinct piece once (per call).
+    std::vector<int32_t> encode_pretokenized(const std::string& text) const;
+    std::vector<std::vector<int32_t>> encode_batch_pretokenized(const std::vector<std::string>& texts,
+                                                               int threads) const;
+
     // Internal ids (as used in the op log), mostly for tests.
     std::vector<tok_t> encode_internal(const std::string& text) const;
 
