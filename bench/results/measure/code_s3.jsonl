@@ -1,0 +1,36 @@
+{"corpus": "code", "seed": 3, "exp": "parse", "vocab": 4096, "config": "plain", "train_bpt": 4.5854, "replay": 4.1485, "shortest": 4.2434, "longest_match": 4.0919}
+{"corpus": "code", "seed": 3, "exp": "parse", "vocab": 4096, "config": "recycle", "train_bpt": 4.8659, "replay": 4.2842, "shortest": 4.3922, "longest_match": 4.2227}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 4096, "min_count": 2, "train_bpt": 4.8659, "val_bpt": 4.2842, "live": 4096}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 4096, "min_count": 3, "train_bpt": 4.8659, "val_bpt": 4.2842, "live": 4096}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 4096, "min_count": 5, "train_bpt": 4.8659, "val_bpt": 4.2842, "live": 4096}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 4096, "min_count": 10, "train_bpt": 4.8658, "val_bpt": 4.2842, "live": 4096}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 4096, "min_count": 20, "train_bpt": 4.8654, "val_bpt": 4.2842, "live": 4096}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 4096, "min_count": 50, "train_bpt": 4.7867, "val_bpt": 4.2491, "live": 4096}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 4096, "mb": 1.25, "train_bpt": 5.6517, "val_bpt": 4.2106}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 4096, "mb": 2.5, "train_bpt": 5.0541, "val_bpt": 4.2186}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 4096, "mb": 5, "train_bpt": 4.8659, "val_bpt": 4.2842}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 4096, "mb": 10, "train_bpt": 4.6908, "val_bpt": 4.2724}
+{"corpus": "code", "seed": 3, "exp": "parse", "vocab": 16384, "config": "plain", "train_bpt": 6.7474, "replay": 5.6325, "shortest": 5.806, "longest_match": 5.5738}
+{"corpus": "code", "seed": 3, "exp": "parse", "vocab": 16384, "config": "recycle", "train_bpt": 7.3649, "replay": 5.8864, "shortest": 6.0881, "longest_match": 5.8227}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 16384, "min_count": 2, "train_bpt": 7.3649, "val_bpt": 5.8864, "live": 16384}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 16384, "min_count": 3, "train_bpt": 7.3562, "val_bpt": 5.8771, "live": 16384}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 16384, "min_count": 5, "train_bpt": 7.3452, "val_bpt": 5.8735, "live": 16384}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 16384, "min_count": 10, "train_bpt": 7.2047, "val_bpt": 5.8314, "live": 16384}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 16384, "min_count": 20, "train_bpt": 6.1327, "val_bpt": 5.2332, "live": 9678}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 16384, "min_count": 50, "train_bpt": 5.0478, "val_bpt": 4.4658, "live": 5044}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 16384, "mb": 1.25, "train_bpt": 10.5266, "val_bpt": 5.1366}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 16384, "mb": 2.5, "train_bpt": 8.206, "val_bpt": 5.5257}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 16384, "mb": 5, "train_bpt": 7.3649, "val_bpt": 5.8864}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 16384, "mb": 10, "train_bpt": 6.9325, "val_bpt": 5.9667}
+{"corpus": "code", "seed": 3, "exp": "parse", "vocab": 32768, "config": "plain", "train_bpt": 8.2265, "replay": 6.3846, "shortest": 6.6367, "longest_match": 6.3672}
+{"corpus": "code", "seed": 3, "exp": "parse", "vocab": 32768, "config": "recycle", "train_bpt": 9.1633, "replay": 6.4769, "shortest": 6.7595, "longest_match": 6.4115}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 32768, "min_count": 2, "train_bpt": 9.1633, "val_bpt": 6.4769, "live": 32768}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 32768, "min_count": 3, "train_bpt": 9.1159, "val_bpt": 6.4734, "live": 32768}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 32768, "min_count": 5, "train_bpt": 8.6576, "val_bpt": 6.4787, "live": 30750}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 32768, "min_count": 10, "train_bpt": 7.2388, "val_bpt": 5.8584, "live": 16724}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 32768, "min_count": 20, "train_bpt": 6.1327, "val_bpt": 5.2332, "live": 9678}
+{"corpus": "code", "seed": 3, "exp": "mincount", "vocab": 32768, "min_count": 50, "train_bpt": 5.0478, "val_bpt": 4.4658, "live": 5044}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 32768, "mb": 1.25, "train_bpt": 12.1628, "val_bpt": 5.3488}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 32768, "mb": 2.5, "train_bpt": 11.4559, "val_bpt": 5.8282}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 32768, "mb": 5, "train_bpt": 9.1633, "val_bpt": 6.4769}
+{"corpus": "code", "seed": 3, "exp": "size", "vocab": 32768, "mb": 10, "train_bpt": 8.3225, "val_bpt": 6.7266}

@@ -162,6 +162,51 @@ sample, mean ± sd over 5 samples (higher = better); gaps always with freeze cos
 - **Optimize held-out bytes/token first.** The language-model comparison comes later, as
   "this tokenizer vs a standard one", with ablations after that.
 
+### Result: measurement round, where is the headroom? (engine, no gaps, no word boundaries)
+
+`bench/measure.py`, logs in `bench/results/measure/`; 3 samples (code 5 MB, prose 32 MB unless
+stated), full held-out files, bytes/token, higher = better.
+
+**Parse.** Vocabulary fixed (recycling); the encoder's op-log replay against the shortest
+segmentation into the same tokens (dynamic program) and greedy longest match:
+
+| corpus | vocab | replay | shortest segmentation | longest match |
+|---|---|---|---|---|
+| code | 4096 | 4.249 | 4.364 (+2.7%) | 4.175 (−1.8%) |
+| code | 16384 | 5.819 | 6.032 (+3.7%) | 5.738 (−1.4%) |
+| code | 32768 | 6.442 | 6.724 (+4.4%) | 6.369 (−1.1%) |
+| prose | 4096 | 3.865 | 3.970 (+2.7%) | 3.901 (+0.9%) |
+| prose | 16384 | 5.245 | 5.420 (+3.3%) | 5.308 (+1.2%) |
+| prose | 32768 | 5.954 | 6.158 (+3.4%) | 6.023 (+1.2%) |
+
+The gain is consistent (sd over samples <= 0.5 points), grows with the vocab, and is larger for
+recycled vocabularies than for plain ones (plain: +2.2–3.5%), so it stacks with recycling.
+
+**Minimum count** (2, 3, 5, 10, 20, 50): not a lever. Held-out is unchanged up to 5–10 and falls
+beyond, because the vocab can no longer be filled. Best case +0.3% (code, 32768, min_count 3),
+within the spread.
+
+**Training sample size** (recycling, held-out):
+
+| corpus | vocab | smallest | | | largest |
+|---|---|---|---|---|---|
+| code (1.25 / 2.5 / 5 / 10 MB) | 4096 | 4.032 | 4.180 | 4.249 | 4.264 |
+| | 16384 | 4.967 | 5.494 | 5.819 | 5.966 |
+| | 32768 | 5.164 | 5.818 | 6.442 | 6.737 |
+| prose (4 / 16 / 32 / 128 MB) | 4096 | 3.819 | 3.864 | 3.865 | 3.878 |
+| | 16384 | 5.095 | 5.214 | 5.245 | 5.285 |
+| | 32768 | 5.665 | 5.903 | 5.954 | 6.018 |
+
+- Code is data-limited: 5 → 10 MB gives +2.5% at vocab 16384 and +4.6% at 32768, and training
+  is still 16–23% above held-out at 10 MB, which is all the code we have. Large-vocab code
+  numbers need a larger corpus.
+- Prose: 32 → 128 MB gives +0.3% / +0.8% / +1.1%, about what gaps give.
+- Training has no op limit by default and runs until no action helps; nothing to sweep there.
+
+Ranking of the levers for held-out bytes/token: shortest-segmentation parse (+2.7–4.4%), more
+training data (code: several % at large vocab), gaps (+1% code, +0.1–0.4% prose), gap score
+(~0.3), minimum count (0).
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie
