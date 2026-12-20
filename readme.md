@@ -90,6 +90,19 @@ charges each gap for the merges it blocks: gaps from the start then reach the sa
 the threshold (2–3× slower training, so off by default).
 `tok.show(id)` prints a token with `␣` for the hole; `tok.is_template(id)` tells them apart.
 
+## Visualizing a tokenization
+
+`prunedbpe.viz` draws how a line of text is split: pastel colours per token, orthogonal
+connectors from each piece of text to its token (two connectors for a template: prefix and
+suffix). Two layouts: `svg_rows` (text above, token sequence below) and `svg_matrix` (text along
+the top, one token per row).
+
+```bash
+python tools/visualize.py --train data/code_train.txt --vocab 4096 --gaps --save tok.json \
+    --text "assert isinstance(value, (int, float))" -o viz.html   # or -o dir/ for SVG files
+python tools/visualize.py --load tok.json --lines snippet.py --layout matrix -o viz.html
+```
+
 ## How it works
 
 [docs/algorithm.md](docs/algorithm.md): incremental exact pair counting, the recycling rule,
@@ -100,7 +113,7 @@ steps.
 
 ```
 csrc/          C++ core: trainer (incremental engine), encoder (op-log replay), pretokenizer, bindings
-tools/         generator for the Unicode tables of the C++ pretokenizer
+tools/         visualize.py (tokenization pictures), Unicode table generator
 python/        the prunedbpe package (Tokenizer, corpus loading/sampling)
 tests/         pytest suite (plain mode is checked op by op against a naive reference)
 bench/         data preparation, benchmarks, run_limited.sh (resource caps)

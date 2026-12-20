@@ -239,3 +239,16 @@ def test_native_and_python_pretokenization_agree():
     assert a.ops == b.ops
     assert a.encode(text) == b.encode(text)
     assert a.encode_batch([text, "x"]) == [a.encode(text), a.encode("x")]
+
+
+def test_viz_pieces_cover_text():
+    from prunedbpe import viz
+    text = "f(a[i], (b + c)) wörld\n" * 30
+    for gaps in (False, True):
+        tok = Tokenizer.train(text, 320, gaps=gaps, gap_after=0.0)
+        data, pieces = viz.token_pieces(tok, text)
+        covered = sorted(s for p in pieces for s in p.spans)
+        assert covered[0][0] == 0 and covered[-1][1] == len(data)
+        assert all(a[1] == b[0] for a, b in zip(covered, covered[1:]))  # disjoint, no holes
+        for layout in (viz.svg_rows, viz.svg_matrix):
+            assert layout(tok, text.splitlines()[0]).startswith("<svg")
