@@ -44,20 +44,55 @@ merges + recycling on the same sample, mean ± sd over the 5 samples (higher = b
   generalization / parse-mismatch problem, not a freeze-cost one.
 - Absolute held-out numbers vary 1.49–2.28 across code samples: only paired comparisons count.
 
-Next steps, in order:
-1. ~~Rerun the reference with the fixed configs~~ (done, above). Open: one round at 256 KB to see
-   whether counters appear with more data.
-2. Settle the scoring in the reference: check the freeze-cost estimate against the true effect
-   (simulate both ways, compare the length a few steps later), starting from the two cases
-   above; add the missing terms (edge pairs of counter runs, document frequency instead of min
-   count); compare a sampled unlock estimate with the exact simulated one.
-3. Only then the efficient implementation in the engine: a run histogram `H[x][L]` gives the
-   exact gain of every `R_n` in O(K) per step and stays consistent with run-aware `(x, x)` pair
-   counts; removal cost as a running sum per counter; freeze cost at run edges and unlock gain
-   sampled like for gaps; then encoder / decoder / file format. Use the reference as a test
-   oracle (identical op sequences on small corpora).
-4. Later: extension rules (merging a unit that has arguments with a neighbour, e.g.
-   `([R3 A], B)`), long gaps, document frequency.
+### Result: is the freeze cost right? Counterfactual rollouts (step 2, first part)
+
+`experiments/rules/freeze_check.py`: at every gap/counter add, fork the state, ban that rule in
+the fork, train both to the end. Totals over 3 samples (64 KB, vocab 512), in tokens of the
+training encoding; advantage > 0 = taking the rule made the final encoding shorter. Logs in
+`bench/results/freeze_check/`.
+
+| | gaps taken | estimated freeze cost | true future cost | advantage, training | advantage, held-out |
+|---|---|---|---|---|---|
+| code | 31 | 42 | +883 | −849 | −126 |
+| code, words | 87 | 100 | −1346 | +1486 | −995 |
+| prose, words | 29 | 46 | +177 | −81 | +35 |
+
+- Plain code: the gaps taken cost ~20x their estimate; most were chosen with an estimated freeze
+  cost of 0 and an immediate edge of ~1 token over the next merge.
+- Code with word boundaries: gaps help training and hurt held-out by almost as much. The worst
+  ones are templates from one table-like file (`·LATIN␣·LETTER`, `·->␣·C`): the bee-movie
+  problem, not a freeze-cost problem.
+- Counters: 5 decisions only; on code with words +458 tokens held-out over 3 decisions.
+- Control (defer a merge by one step): final length unchanged in 96 of 97 cases, so the method
+  is not noisy.
+- Two holes in the estimate: (a) a unit with an argument never merges with its neighbours in
+  the reference (the engine allows token + template), but only argument–constant pairs are
+  counted; (b) "would still be merged" uses the count of the last merge given the free slots,
+  which becomes the largest count when the vocab is full, so the freeze cost vanishes in the
+  replace phase. Both exist as config flags `outer` / `rcut` (off by default); results pending.
+
+### Direction (agreed 2026-12-20)
+
+Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie
+in the reference. In order:
+
+1. **Extension merges in the reference**: a merge of a token with a unit that has an argument,
+   keyed by the head (`[G x] C` → template `A x B C`, and `C [G x]`). Removes the dead end at
+   the unit boundary instead of pricing it, and brings the reference in line with the engine.
+   Recheck with `freeze_check.py`. (If the `outer` variant shows the boundary is not where the
+   cost is, this drops in priority.)
+2. **Generalization, for all rule types**: (a) draw training samples as many small chunks across
+   the corpus instead of one contiguous slice (a 64 KB slice is a handful of files); (b) chunk /
+   document frequency as a candidate condition (a rule must occur in >= m chunks).
+   Class-restricted holes only if held-out still lags after that.
+3. **Decision experiment in the engine** at realistic vocab sizes (4096+): do gaps (+ counters)
+   beat recycling clearly? If not, structure rules do not pay for their complexity.
+4. Open from before: the 256 KB round (running), then counters in the engine (run histogram
+   `H[x][L]`, see git history of this file) only if 3 says yes.
+
+Not now: back-references (saving is `c(x) − 1`, zero for argument-free units; a span copy would
+be LZ77, a different design), case / space modifiers (only pay under a tight vocab), long gaps
+(multiply a cost we cannot estimate for one hole), more counter work.
 
 ## Phase 0: harness (done)
 - `bench/prepare_data.py`: WikiText-103 (prose) and the Python stdlib (code), with held-out splits, in `data/`.
