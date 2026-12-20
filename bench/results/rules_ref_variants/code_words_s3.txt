@@ -1,0 +1,6 @@
+run_limited: no systemd user scope; ulimit -v 4G, pinned to cores 138
+code: train 64 KB, val 64 KB, vocab 512, word boundaries, sample 3  (val bytes/token, higher = better)
+merge+rec+gap+count+outer      val 2.061  train 2.707  live {'merge': 221, 'gap': 34, 'count': 1}  adds 256 replaces 119  [284s]
+merge+rec+gap+count+rcut       val 2.052  train 2.701  live {'merge': 220, 'gap': 35, 'count': 1}  adds 256 replaces 114  [272s]
+merge+rec+gap+count+outer+rcut val 2.060  train 2.700  live {'merge': 221, 'gap': 34, 'count': 1}  adds 256 replaces 116  [248s]
+    (␣,  ↵·······␣._  ↵↵···␣·_  ↵···········␣._  (␣):  .␣_  ×3  (␣._  lo␣ing  ↵·······␣·self  ↵·······␣:  ↵·······␣·  ····␣·  d␣_  ·␣,  ·␣·  ·is␣·None  )␣·def  ,␣,  _␣it  ·␣w  (␣)  ct␣_  a␣e  _␣_  .␣·  ·0␣03  ↵···␣x  :␣·#  ,␣·GREEK  ,␣)  ·␣t  ↵···········␣.  ):␣·"""  at␣_

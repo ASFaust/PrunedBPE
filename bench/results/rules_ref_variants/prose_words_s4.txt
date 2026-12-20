@@ -1,0 +1,6 @@
+run_limited: no systemd user scope; ulimit -v 4G, pinned to cores 149
+prose: train 64 KB, val 64 KB, vocab 512, word boundaries, sample 4  (val bytes/token, higher = better)
+merge+rec+gap+count+outer      val 2.032  train 2.308  live {'merge': 245, 'gap': 10, 'count': 1}  adds 256 replaces 61  [289s]
+merge+rec+gap+count+rcut       val 2.032  train 2.308  live {'merge': 245, 'gap': 10, 'count': 1}  adds 256 replaces 61  [283s]
+merge+rec+gap+count+outer+rcut val 2.032  train 2.308  live {'merge': 245, 'gap': 10, 'count': 1}  adds 256 replaces 61  [250s]
+    ·O␣Sullivan  ×3  s␣·the  ed␣·the  ·,␣·the  t␣·the  ·m␣e  ·I␣y  ·in␣·final  ·the␣ans  o␣er

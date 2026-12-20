@@ -1,0 +1,6 @@
+run_limited: no systemd user scope; ulimit -v 4G, pinned to cores 133
+code: train 64 KB, val 64 KB, vocab 512, sample 3  (val bytes/token, higher = better)
+merge+rec+gap+count+outer      val 2.150  train 2.984  live {'merge': 244, 'gap': 11, 'count': 1}  adds 256 replaces 129  [293s]
+merge+rec+gap+count+rcut       val 2.155  train 2.951  live {'merge': 243, 'gap': 12, 'count': 1}  adds 256 replaces 120  [276s]
+merge+rec+gap+count+outer+rcut val 2.150  train 2.984  live {'merge': 244, 'gap': 11, 'count': 1}  adds 256 replaces 129  [253s]
+    _␣_  ,·␣,·  (␣,·  loop.␣_  ·␣·  ne␣_  p␣s  self._␣_  t␣.  _␣(  .␣_  ×8
