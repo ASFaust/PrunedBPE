@@ -1,0 +1,58 @@
+run_limited: no systemd user scope; ulimit -v 16G, pinned to cores 170-173
+# prose 64 KB vocab 512 merge+rec+gap+ext+fill+nest+crep freeze 1.0 sample 3 chunks 16
+# main: train 2.135 val 2.087 bytes/token (higher = better), L 30697, {'add': 256, 'replace': 4, 'crep': 34}, 50 forks  [273s]
+step	op	kind	rule	occ	frozen	outer	I	A	F	A_val	alt	alt_frozen	value	alt_value
+8	crep	merge	the·	649	0	0	-481	0	-481	0	add:merge:,·	0	843.0	662.0
+18	crep	merge	of·	400	0	0	-43	0	-43	0	add:merge:ar	0	761.0	402.0
+22	add	merge	a·	381	0	0	18	0	18	0	add:merge:en	0	381.0	363.0
+27	crep	merge	and·	321	0	0	80	0	80	0	crep:merge:and·	0	452.0	372.0
+28	replace	merge	re	341	0	0	-290	0	-290	0	add:merge:re	0	363.0	341.0
+31	crep	merge	ing·	292	0	0	-66	0	-66	0	add:merge:ing·	0	516.0	292.0
+33	crep	merge	to·	277	0	0	-180	-10	-170	-6	add:merge:ic	0	390.0	285.0
+34	replace	merge	ou	307	0	0	-280	-10	-270	-6	add:merge:ic	0	303.0	285.0
+48	add	merge	=·	186	0	0	2	0	2	0	add:merge:d·	0	186.0	184.0
+69	add	merge	th·	124	0	0	2	0	2	0	add:merge:hi	0	124.0	122.0
+75	crep	merge	-@·	111	0	0	-37	0	-37	0	add:merge:@-	0	185.0	111.0
+76	crep	merge	@-@·	111	0	0	0	0	0	0	add:merge:@-@·	0	221.0	111.0
+85	crep	merge	The·	94	0	0	-56	0	-56	0	add:merge:cl	0	132.0	94.0
+91	crep	merge	.·↵·	87	0	0	-61	0	-61	0	add:merge:ent·	0	115.0	88.0
+94	add	merge	ab	86	0	0	0	0	0	0	add:merge:'s·	0	86.0	86.0
+99	crep	merge	that·	80	0	0	-50	0	-50	0	add:merge:un	0	112.0	81.0
+109	crep	merge	=·=·	74	0	0	-39	0	-39	0	add:merge:19	0	111.0	75.0
+117	add	merge	os	68	0	0	0	-1	1	-8	add:merge:lo	0	68.0	68.0
+118	crep	merge	with·	67	0	0	40	0	40	0	crep:merge:with·	0	118.0	78.0
+119	replace	merge	ep	68	0	0	-57	0	-57	0	add:merge:ep	0	78.0	68.0
+126	crep	merge	ation·	64	0	0	-63	0	-63	0	add:merge:his·	0	65.0	64.0
+133	crep	merge	for·	60	0	0	-57	0	-57	0	add:merge:it·	0	63.0	60.0
+142	add	merge	id	56	0	0	0	0	0	0	add:merge:for	0	56.0	56.0
+160	crep	merge	from·	48	0	0	-3	0	-3	0	add:merge:be·	0	95.0	49.0
+164	add	merge	per	48	0	0	27	0	27	0	crep:merge:but·	0	48.0	69.0
+165	crep	merge	but·	47	0	0	-27	0	-27	0	add:merge:p·	0	69.0	48.0
+166	crep	merge	which·	47	0	0	-3	0	-3	0	add:merge:p·	0	93.0	48.0
+173	crep	merge	200	44	0	0	-22	0	-22	0	add:merge:at·	0	68.0	45.0
+184	crep	merge	.·In·	41	0	0	-20	0	-20	0	add:merge:du	0	64.0	42.0
+185	crep	merge	not·	41	0	0	-31	0	-31	0	add:merge:du	0	53.0	42.0
+190	add	merge	ers·	40	0	0	0	0	0	0	add:merge:son	0	40.0	40.0
+192	crep	merge	eratop	39	0	0	-8	0	-8	0	add:merge:gr	0	72.0	40.0
+193	crep	merge	our·	39	0	0	15	0	15	0	replace:merge:ate·	0	59.0	44.0
+194	replace	merge	ate·	44	0	0	-36	4	-40	2	add:merge:gr	0	44.0	40.0
+214	add	merge	vi	36	0	0	0	0	0	0	add:merge:tur	0	36.0	36.0
+235	add	merge	ance·	32	0	0	0	0	0	0	add:merge:ther·	0	32.0	32.0
+242	crep	merge	were·	31	0	0	-17	0	-17	0	add:merge:\xe2\x80	0	45.0	31.0
+250	crep	merge	\xe2\x80\x93	29	0	0	-3	0	-3	0	add:merge:3·	0	57.0	30.0
+251	crep	merge	\xe2\x80\x93·	29	0	0	-1	0	-1	0	add:merge:3·	0	59.0	30.0
+256	crep	merge	ium·	29	0	0	-17	0	-17	0	add:merge:tw	0	41.0	29.0
+258	crep	merge	=·=·=·	28	0	0	-11	0	-11	0	add:merge:ew·	0	47.0	29.0
+261	add	merge	rec	28	0	0	0	0	0	0	add:merge:ent	0	28.0	28.0
+268	crep	merge	.@·	27	0	0	-10	0	-10	0	add:merge:@.	0	44.0	27.0
+269	crep	merge	@.@·	27	0	0	4	0	4	0	crep:merge:ylan·	0	53.0	50.0
+270	crep	merge	ylan·	26	0	0	-3	0	-3	0	add:merge:ylan·	0	49.0	26.0
+274	crep	merge	ould·	26	0	0	-11	0	-11	0	add:merge:ass	0	41.0	26.0
+275	crep	merge	also·	26	0	0	-7	0	-7	0	add:merge:ass	0	45.0	26.0
+282	crep	merge	Dylan·	26	0	0	0	0	0	0	add:merge:Sy	0	52.0	26.0
+288	add	merge	.·H	25	0	0	0	0	0	0	add:merge:ed·to·	0	25.0	25.0
+292	crep	merge	fter·	25	0	0	-21	9	-30	14	add:merge:pe	0	29.0	25.0
+# action: n | Q̂ gap = estimated advantage over the next choice | A = true advantage (tokens of the final training encoding, > 0: the action was right) | share right | A_val (held-out)  [1453s]
+# add     merge  n  12  I    +4.1  frozen    0.0  Q̂gap    +0.1  F    +4.2  A    -0.1  A>0 0.00  A<0 0.08  A_val    -0.7
+# crep    merge  n  34  I   -35.6  frozen    0.0  Q̂gap   +50.9  F   -35.5  A    -0.0  A>0 0.03  A<0 0.03  A_val    +0.2
+# replace merge  n   4  I  -165.8  frozen    0.0  Q̂gap   +13.5  F  -164.2  A    -1.5  A>0 0.25  A<0 0.25  A_val    -1.0

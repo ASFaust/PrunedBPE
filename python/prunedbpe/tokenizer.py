@@ -47,6 +47,7 @@ class Tokenizer:
         gap_freeze_weight: float = 1.0,
         refine: bool = False,
         refine_trials: int = 0,
+        overshoot: float = 1.0,
         space_prefix: Union[bool, str] = "word",
         ban_start: bytes = b"",
         ban_end: bytes = b"",
@@ -71,6 +72,9 @@ class Tokenizer:
                           rarely used tokens by frequent adjacent pairs of the shortest
                           segmentation; csrc/refine.h). The tokenizer then encodes with the
                           shortest parse by default. Not with gaps or pretokenize.
+        overshoot:        with refine: train this many times the learned tokens first, then remove
+                          the ones that are cheapest to lose under the shortest parse until
+                          vocab_size is reached, then refine (1.0 = off).
         refine_trials:    refine further by trial: once no replace is predicted to gain, apply
                           the best candidate anyway and undo it unless the encoding got shorter,
                           until this many have failed in a row. Slow for what it finds (about
@@ -104,6 +108,9 @@ class Tokenizer:
         """
         if gaps and pretokenize:
             raise ValueError("gaps=True needs tokens across word boundaries; don't combine with pretokenize")
+        if overshoot != 1.0 and (overshoot < 1.0 or not refine):
+            raise ValueError("overshoot must be >= 1 and needs refine=True")
+        train_vocab = 256 + int(round((vocab_size - 256) * overshoot))
         if refine and (gaps or pretokenize):
             raise ValueError("refine=True needs a merge-only vocabulary without pretokenization")
         docs = sample_documents(load_documents(data), max_bytes, chunk_bytes, seed)
@@ -134,7 +141,7 @@ class Tokenizer:
                   end="", file=sys.stderr, flush=True)
 
         trainer.train(
-            vocab_size,
+            train_vocab,
             recycle=recycle,
             min_pair_count=min_count,
             min_recycle_gain=min_recycle_gain,
@@ -150,6 +157,8 @@ class Tokenizer:
         train_tokens, refined = trainer.length, None
         if refine:
             refiner = _core.Refiner(docs, ops)
+            if train_vocab > vocab_size:
+                refiner.prune(vocab_size, threads=threads)
             refiner.run(min_pair_count=min_count, min_gain=min_recycle_gain, threads=threads,
                         trials=refine_trials, space_prefix=sp_mode,
                         ban_start=ban_start, ban_end=ban_end)

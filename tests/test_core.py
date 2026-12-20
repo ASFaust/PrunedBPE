@@ -308,9 +308,10 @@ def test_shortest_needs_merge_only_vocab():
         Tokenizer.train([text], 300, pretokenize="gpt2").encode(text, shortest=True)
 
 
-@pytest.mark.parametrize("seed,trials,exact", [(0, 0, False), (1, 0, False), (2, 0, True), (0, 25, False),
-                                               (1, 25, True), (2, 25, True), (3, 0, True)])
-def test_refine_keeps_an_exact_shortest_parse(seed, trials, exact):
+@pytest.mark.parametrize("seed,trials,exact,exact_add", [
+    (0, 0, False, 0), (1, 0, False, 0), (2, 0, True, 0), (0, 25, False, 0), (1, 25, True, 0), (2, 25, True, 0),
+    (3, 0, True, 0), (0, 0, True, 8), (1, 0, True, 8), (2, 5, True, 4)])
+def test_refine_keeps_an_exact_shortest_parse(seed, trials, exact, exact_add):
     """The refiner's locally updated parse, counts and length equal a parse from scratch, every
     replace shortens the training encoding, and the encoder reproduces its length."""
     rng = random.Random(seed)
@@ -324,7 +325,7 @@ def test_refine_keeps_an_exact_shortest_parse(seed, trials, exact):
     accepted = lambda: ref.stats()["replaces"] + ref.stats()["trial_replaces"]
     for _ in range(400):                       # one replace at a time, verified after each
         before = accepted()
-        ref.run(max_replaces=before + 1, threads=2, trials=trials, exact_removal=exact)
+        ref.run(max_replaces=before + 1, threads=2, trials=trials, exact_removal=exact, exact_add=exact_add)
         if accepted() == before:
             break
         assert ref.verify()
@@ -334,10 +335,11 @@ def test_refine_keeps_an_exact_shortest_parse(seed, trials, exact):
     assert len(lengths) >= 5, "the test corpus should allow some replaces"
     assert lengths == sorted(lengths, reverse=True) and len(set(lengths)) == len(lengths)
     assert st["length_before"] - st["length_after"] >= st["replaces"] + st["trial_gain"]
-    if not exact:                              # cover bound: guaranteed gains
+    if not exact and not exact_add:            # cover bound: guaranteed gains
         assert st["length_before"] - st["length_after"] >= st["bound_gain"] + st["trial_gain"]
         assert st["shortfalls"] == 0
     assert st["bound_gain"] >= st["replaces"] and st["trial_gain"] >= st["trial_replaces"]
+    assert (st["add_evals"] > 0) == (exact_add > 0)
     if trials:                                 # undone trials leave no trace (verified above)
         assert st["trial_fails"] >= trials
     else:
@@ -407,3 +409,28 @@ def test_edge_bans():
     strict = Tokenizer.train([text], 256 + 200, space_prefix=True, recycle=False)
     same = Tokenizer.train([text], 256 + 200, ban_end=b" ", recycle=False)
     assert strict.vocab() == same.vocab()
+
+
+def test_prune_under_the_shortest_parse():
+    """overshoot: train larger, prune the cheapest tokens; the parse stays exact, the size is met."""
+    rng = random.Random(5)
+    syl = ["ka", "to", "mi", "ren", "sol", "ta", "ve", "lo", "qu", "ist", "an", "der", "en", "sch"]
+    words = ["".join(rng.choice(syl) for _ in range(rng.randrange(1, 4))) for _ in range(150)]
+    zipf = [1 / (i + 1) for i in range(len(words))]
+    docs = [" ".join(rng.choices(words, zipf, k=rng.randrange(50, 900))).encode() for _ in range(12)]
+    big = Tokenizer.train(docs, 256 + 400, space_prefix=False)
+    ref = _core.Refiner(docs, big.ops)
+    for target in (256 + 380, 256 + 300, 256 + 250):
+        before = ref.length
+        ref.prune(target, threads=2)
+        assert ref.verify() and ref.live == target and ref.length >= before
+    st = ref.stats()
+    assert st["pruned"] == 150 and st["length_after"] - st["length_before"] == st["prune_cost"]
+    tok = Tokenizer(ref.ops())
+    assert sum(1 for v in tok.vocab() if v) == 256 + 250
+    assert sum(len(tok.encode(d, shortest=True)) for d in docs) == ref.length
+    tok2 = Tokenizer.train(docs, 256 + 250, refine=True, overshoot=1.6)
+    assert sum(1 for v in tok2.vocab() if v) == 256 + 250
+    assert all(tok2.decode_bytes(tok2.encode(d)) == d for d in docs)
+    with pytest.raises(ValueError):
+        Tokenizer.train(docs, 256 + 250, overshoot=1.5)

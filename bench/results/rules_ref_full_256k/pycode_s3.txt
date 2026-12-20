@@ -1,2 +1,4 @@
 run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 142
 pycode: train 256 KB, val 256 KB, vocab 1024, sample 3, 32 chunks  (val bytes/token, higher = better)
+merge+rec                      val 2.647  train 3.032  live {'merge': 768}  adds 768 replaces 220 constituent replaces 0  [601s]
+merge+rec+gap                  val 2.645  train 3.040  live {'merge': 731, 'gap': 37}  adds 768 replaces 211 constituent replaces 0  [2017s]

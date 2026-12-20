@@ -1,0 +1,9 @@
+{"corpus": "prose", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "all, refine", "val": 5.4878, "secs": 9.1}
+{"corpus": "prose", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "all x1.5, prune on all, refine", "val": 5.4911, "secs": 18.5}
+{"corpus": "prose", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "A x1.5, prune on B", "val": 5.4745, "secs": 7.4, "prune_cost": 18858}
+{"corpus": "prose", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "A x1.5, prune on B, refine on all", "val": 5.4792, "secs": 9.2, "replaces": 520}
+{"corpus": "prose", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "all x1.5, prune on B (seen)", "val": 5.4416, "secs": 12.8}
+{"corpus": "prose", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "all x2.0, prune on all, refine", "val": 5.4922, "secs": 33.3}
+{"corpus": "prose", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "A x2.0, prune on B", "val": 5.4726, "secs": 14.4, "prune_cost": 40951}
+{"corpus": "prose", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "A x2.0, prune on B, refine on all", "val": 5.4859, "secs": 17.8, "replaces": 797}
+{"corpus": "prose", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "all x2.0, prune on B (seen)", "val": 5.4042, "secs": 23.3}

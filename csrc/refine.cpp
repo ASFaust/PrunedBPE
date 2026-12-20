@@ -293,9 +293,20 @@ void Refiner::occurrences_of_string(const std::string& s, std::vector<std::pair<
 // The most frequent adjacent pair that does not involve `banned`; c = the adjacencies that can
 // be merged for sure (a run a a a counts half).
 bool Refiner::best_pair(tok_t banned, tok_t& a, tok_t& b, cnt_t& c) {
+    std::vector<std::array<int64_t, 3>> top;
+    top_pairs(banned, 1, top);
+    if (top.empty()) return false;
+    a = tok_t(top[0][0]), b = tok_t(top[0][1]), c = top[0][2];
+    return true;
+}
+
+// The m most frequent such pairs, as (a, b, c).
+void Refiner::top_pairs(tok_t banned, int m, std::vector<std::array<int64_t, 3>>& out) {
     std::vector<std::pair<cnt_t, uint64_t>> skipped;
-    bool found = false;
-    while (!heap_.empty()) {
+    tok_t a, b;
+    cnt_t c;
+    out.clear();
+    while (!heap_.empty() && int(out.size()) < m) {
         const auto [cnt, key] = heap_.top();
         const auto it = pairs_.find(key);
         if (it == pairs_.end() || it->second != cnt) {
@@ -316,16 +327,41 @@ bool Refiner::best_pair(tok_t banned, tok_t& a, tok_t& b, cnt_t& c) {
             const std::string ab = str_[a] + str_[b];
             forbidden = ab.find_first_not_of(ab[0]) != std::string::npos;
         }
-        if (a == banned || b == banned || c < min_pair_count_ || forbidden) {
-            skipped.push_back(heap_.top());
-            heap_.pop();
-            continue;
-        }
-        found = true;
-        break;
+        if (!(a == banned || b == banned || c < min_pair_count_ || forbidden)) out.push_back({a, b, c});
+        skipped.push_back(heap_.top());
+        heap_.pop();
     }
     for (const auto& e : skipped) heap_.push(e);
-    return found;
+}
+
+// Exact gain of adding the concatenation of (a, b) to the vocabulary: by how much the shortest
+// parse gets shorter (dry run over the segments that contain the string). At least the pair
+// count; more where the string also occurs with another segmentation.
+cnt_t Refiner::add_gain(tok_t a, tok_t b) {
+    std::string s = str_[a] + str_[b];
+    const int32_t node = trie_find(s);
+    if (node >= 0 && node_tok_[node] >= 0) return 0;  // exists already
+    const tok_t z = tok_t(str_.size());
+    str_.push_back(std::move(s));
+    alive_.push_back(1);
+    in_trie_.push_back(0);
+    shadows_.push_back(0);
+    shadow_of_.push_back(-1);
+    count_.push_back(0);
+    where_.emplace_back();
+    trie_insert(z);
+    std::vector<std::pair<pos_t, pos_t>> spans;
+    occurrences_of_string(str_[z], spans);
+    const cnt_t gain = -reparse(spans, false);
+    node_tok_[trie_find(str_[z])] = -1;
+    str_.pop_back();
+    alive_.pop_back();
+    in_trie_.pop_back();
+    shadows_.pop_back();
+    shadow_of_.pop_back();
+    count_.pop_back();
+    where_.pop_back();
+    return gain;
 }
 
 // Replace k by the concatenation of (a, b); returns by how much the parse got shorter.
@@ -388,6 +424,67 @@ void Refiner::revert(tok_t k) {
     ops_.pop_back();
 }
 
+int Refiner::live() const {
+    int n = 0;
+    for (uint8_t a : alive_) n += a;
+    return n;
+}
+
+// Remove token k (DELETE op) and parse the segments that held it again; returns the growth.
+int64_t Refiner::remove(tok_t k) {
+    std::vector<std::pair<pos_t, pos_t>> spans;
+    ops_.push_back({DELETE, k, -1, -1});
+    alive_[k] = 0;
+    if (in_trie_[k]) {
+        node_tok_[trie_find(str_[k])] = -1;
+        in_trie_[k] = 0;
+        for (pos_t p : where_[k])
+            if (tok_at_[p] == k) spans.emplace_back(p, pos_t(p + str_[k].size()));
+    } else {
+        --shadows_[shadow_of_[k]];
+    }
+    std::vector<pos_t>().swap(where_[k]);
+    return reparse(spans, true);
+}
+
+void Refiner::prune(int target_live, int candidates, int threads) {
+    if (!parsed_) {
+        initial_parse(threads);
+        stats_.length_before = length_;
+    }
+    int n_live = live();
+    std::vector<std::pair<cnt_t, tok_t>> cand;
+    while (n_live > target_live) {
+        cand.clear();
+        tok_t k = -1;
+        cnt_t cost = std::numeric_limits<cnt_t>::max();
+        for (tok_t t = kNumBytes; t < tok_t(str_.size()); ++t) {
+            if (!alive_[t]) continue;
+            if (!in_trie_[t]) {  // a duplicate of another token's bytes: free
+                k = t;
+                cost = 0;
+                break;
+            }
+            if (shadows_[t] == 0) cand.emplace_back(count_[t], t);
+        }
+        if (k < 0) {
+            if (cand.empty()) break;
+            const size_t n_cand = std::min(cand.size(), size_t(std::max(1, candidates)));
+            std::partial_sort(cand.begin(), cand.begin() + n_cand, cand.end());
+            for (size_t i = 0; i < n_cand && cost > 0; ++i) {
+                const cnt_t c = cand[i].first == 0 ? 0 : removal_cost(cand[i].second);
+                if (c < cost) cost = c, k = cand[i].second;
+            }
+        }
+        const int64_t grew = remove(k);
+        PBPE_CHECK(grew == cost, "prune: removal cost differs from its dry run");
+        ++stats_.pruned;
+        stats_.prune_cost += grew;
+        --n_live;
+    }
+    stats_.length_after = length_;
+}
+
 void Refiner::run(const RefineConfig& cfg) {
     min_pair_count_ = cfg.min_pair_count;
     space_prefix_ = cfg.space_prefix;
@@ -424,14 +521,34 @@ void Refiner::run(const RefineConfig& cfg) {
         }
         tok_t a, b;
         cnt_t c;
-        if (!best_pair(k, a, b, c)) break;
+        if (cfg.exact_add > 0) {
+            // Exact gain of the most frequent pairs (cached: it changes slowly); take the best.
+            std::vector<std::array<int64_t, 3>> top;
+            top_pairs(k, cfg.exact_add, top);
+            if (top.empty()) break;
+            c = -1;
+            for (const auto& t : top) {
+                const uint64_t key = pair_key(tok_t(t[0]), tok_t(t[1]));
+                auto& [g, stamp, cnt] = add_cache_[key];
+                if (stamp == 0 || accepted() + 1 - stamp >= 16 || cnt != t[2]) {
+                    g = add_gain(tok_t(t[0]), tok_t(t[1]));
+                    stamp = accepted() + 1;
+                    cnt = t[2];
+                    ++stats_.add_evals;
+                }
+                if (g > c) c = g, a = tok_t(t[0]), b = tok_t(t[1]);
+            }
+        } else if (!best_pair(k, a, b, c)) {
+            break;
+        }
         const cnt_t bound = c - cost;
         if (bound >= cfg.min_gain) {
             // Guaranteed with the cover bound. With the exact removal cost it can fall short in
             // rare cases (removing k may break up some of the (a, b) adjacencies): then undo.
             const int64_t before = length_;
             const int64_t gain = apply(k, a, b);
-            PBPE_CHECK(cfg.exact_removal || gain >= bound, "refine: a replace gained less than its bound");
+            PBPE_CHECK(cfg.exact_removal || cfg.exact_add > 0 || gain >= bound,
+                       "refine: a replace gained less than its bound");
             if (gain >= cfg.min_gain) {
                 ++stats_.replaces;
                 stats_.bound_gain += bound;

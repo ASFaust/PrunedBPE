@@ -44,6 +44,9 @@ struct RefineConfig {
     // Removal cost of a candidate: exact (dry-run re-parse of its occurrences) instead of the
     // cover bound count(k) * (cover(k) - 1).
     bool exact_removal = true;
+    // Gain of the new token: exact (dry-run re-parse where its string occurs) for this many of
+    // the most frequent pairs, the best of them is taken. 0: the pair count of the top pair.
+    int exact_add = 0;
     // No new token may end in a space, except a run of spaces (see Trainer).
     int space_prefix = 0;  // 1: always, 2: only after a word
     std::string ban_start, ban_end;  // bytes no new token may start / end with (see Trainer)
@@ -57,6 +60,9 @@ struct RefineStats {
     int64_t trial_replaces = 0; // replaces without a guaranteed gain that were kept
     int64_t trial_gain = 0;     // what those gained
     int64_t trial_fails = 0;    // trials undone
+    int64_t add_evals = 0;      // dry runs of an add
+    int64_t pruned = 0;         // tokens removed by prune()
+    int64_t prune_cost = 0;     // what that cost (tokens)
     int64_t shortfalls = 0;     // replaces predicted to gain that did not, undone (exact_removal only)
     int64_t segments = 0;       // segments parsed again
     int64_t segment_bytes = 0;
@@ -68,6 +74,11 @@ public:
     Refiner(const std::vector<std::string>& docs, const std::vector<Op>& ops);
 
     void run(const RefineConfig& cfg);
+    // Remove tokens until `target_live` are left (bytes included): always the one that is
+    // cheapest to lose (exact growth of the shortest parse, among the `candidates` least used).
+    // For vocabularies trained larger than needed. Appends DELETE ops.
+    void prune(int target_live, int candidates = 64, int threads = 0);
+    int live() const;
 
     const std::vector<Op>& ops() const { return ops_; }  // the input log plus the replaces
     const RefineStats& stats() const { return stats_; }
@@ -122,8 +133,13 @@ private:
     int cover(tok_t k) const;
     void occurrences_of_string(const std::string& s, std::vector<std::pair<pos_t, pos_t>>& spans);
     bool best_pair(tok_t banned, tok_t& a, tok_t& b, cnt_t& c);
+    void top_pairs(tok_t banned, int m, std::vector<std::array<int64_t, 3>>& out);
+    cnt_t add_gain(tok_t a, tok_t b);
+    struct AddCache { cnt_t gain = 0; int64_t stamp = 0; cnt_t count = 0; };
+    std::unordered_map<uint64_t, AddCache> add_cache_;
     int64_t apply(tok_t k, tok_t a, tok_t b);
     void revert(tok_t k);
+    int64_t remove(tok_t k);
 };
 
 }  // namespace pbpe

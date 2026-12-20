@@ -131,9 +131,15 @@ PYBIND11_MODULE(_core, m) {
         .def(py::init([](const std::vector<std::string>& docs, const std::vector<OpTuple>& ops) {
             return Refiner(docs, ops_from_py(ops));
         }), "docs"_a, "ops"_a)
+        .def("prune", [](Refiner& r, int target_live, int candidates, int threads) {
+            py::gil_scoped_release release;
+            r.prune(target_live, candidates, threads);
+        }, "target_live"_a, "candidates"_a = 64, "threads"_a = 0)
+        .def_property_readonly("live", &Refiner::live)
         .def("run", [](Refiner& r, int64_t min_pair_count, int64_t min_gain, int64_t max_replaces,
                        int candidates, int threads, int trials, bool exact_removal,
-                       int space_prefix, const std::string& ban_start, const std::string& ban_end) {
+                       int space_prefix, const std::string& ban_start, const std::string& ban_end,
+                       int exact_add) {
             RefineConfig cfg;
             cfg.min_pair_count = min_pair_count;
             cfg.min_gain = min_gain;
@@ -145,11 +151,12 @@ PYBIND11_MODULE(_core, m) {
             cfg.space_prefix = space_prefix;
             cfg.ban_start = ban_start;
             cfg.ban_end = ban_end;
+            cfg.exact_add = exact_add;
             py::gil_scoped_release release;
             r.run(cfg);
         }, "min_pair_count"_a = 2, "min_gain"_a = 1, "max_replaces"_a = -1, "candidates"_a = 64, "threads"_a = 0,
            "trials"_a = 0, "exact_removal"_a = true, "space_prefix"_a = 0,
-           "ban_start"_a = py::bytes(""), "ban_end"_a = py::bytes(""))
+           "ban_start"_a = py::bytes(""), "ban_end"_a = py::bytes(""), "exact_add"_a = 0)
         .def("ops", [](const Refiner& r) { return ops_to_py(r.ops()); })
         .def_property_readonly("length", &Refiner::length)
         .def("stats", [](const Refiner& r) {
@@ -162,6 +169,9 @@ PYBIND11_MODULE(_core, m) {
             d["trial_replaces"] = s.trial_replaces;
             d["trial_gain"] = s.trial_gain;
             d["trial_fails"] = s.trial_fails;
+            d["pruned"] = s.pruned;
+            d["add_evals"] = s.add_evals;
+            d["prune_cost"] = s.prune_cost;
             d["shortfalls"] = s.shortfalls;
             d["segments"] = s.segments;
             d["segment_bytes"] = s.segment_bytes;

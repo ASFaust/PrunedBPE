@@ -1,0 +1,56 @@
+run_limited: no systemd user scope; ulimit -v 16G, pinned to cores 166-169
+# prose 64 KB vocab 512 merge+rec+gap+ext+fill+nest+crep freeze 1.0 sample 2 chunks 16
+# main: train 2.148 val 2.076 bytes/token (higher = better), L 30504, {'add': 256, 'replace': 3, 'crep': 28}, 47 forks  [259s]
+step	op	kind	rule	occ	frozen	outer	I	A	F	A_val	alt	alt_frozen	value	alt_value
+8	crep	merge	the·	686	0	0	-507	0	-507	0	add:merge:the·	0	848.0	686.0
+21	crep	merge	and·	367	0	0	109	0	109	0	crep:merge:and·	0	483.0	374.0
+22	replace	merge	·the·	390	0	0	-360	-6	-354	36	add:merge:re	0	387.0	371.0
+23	add	merge	re	371	0	0	12	0	12	0	add:merge:er·	0	371.0	359.0
+29	crep	merge	ing·	286	0	0	-68	0	-68	0	add:merge:ing·	0	496.0	286.0
+30	crep	merge	to·	274	0	0	-171	0	-171	0	add:merge:is	0	379.0	275.0
+39	crep	merge	of·	212	0	0	-156	0	-156	0	add:merge:d·	0	298.0	227.0
+47	add	merge	is·	171	0	0	4	0	4	0	add:merge:for	0	171.0	167.0
+56	crep	merge	was·	148	0	0	-106	0	-106	0	add:merge:al·	0	190.0	148.0
+69	add	merge	an·	120	0	0	0	0	0	0	add:merge:ow	0	120.0	120.0
+72	crep	merge	of·the·	110	0	0	-32	0	-32	0	add:merge:@·	0	190.0	111.0
+89	crep	merge	.·↵·	88	0	0	-54	0	-54	0	add:merge:wi	0	124.0	89.0
+92	crep	merge	that·	86	0	0	-65	0	-65	0	add:merge:ad	0	109.0	87.0
+93	add	merge	ad	87	0	0	1	0	1	0	add:merge:s·,·	0	87.0	86.0
+95	crep	merge	The·	86	0	0	-63	0	-63	0	add:merge:im	0	109.0	86.0
+97	crep	merge	-@·	85	0	0	-27	0	-27	0	add:merge:@-	0	145.0	86.0
+98	crep	merge	@-@·	85	0	0	0	0	0	0	add:merge:@-@·	0	169.0	85.0
+117	add	merge	ff	65	0	0	0	0	0	0	add:merge:ep	0	65.0	65.0
+128	crep	merge	with·	61	0	0	-28	0	-28	0	add:merge:with·	0	94.0	61.0
+133	crep	merge	=·=·	58	0	0	-23	0	-23	0	add:merge:e·,·	0	95.0	59.0
+140	add	merge	e·.·	55	0	0	0	0	0	0	add:merge:ul	0	55.0	55.0
+161	add	merge	ber·	47	0	0	0	0	0	0	add:merge:ay	0	47.0	47.0
+173	add	gap	·␣·	50	6	3	7	-10	17	-2	add:merge:ther·	0	44.0	43.0
+180	crep	merge	ing·the·	41	0	0	-28	0	-28	0	add:merge:20	0	56.0	42.0
+184	add	merge	ev	41	0	0	1	0	1	0	add:merge:out·	0	41.0	40.0
+194	crep	merge	which·	37	0	0	-9	0	-9	0	add:merge:0·	0	67.0	38.0
+202	crep	merge	were·	36	0	0	-25	0	-25	0	add:merge:ed·the·	0	47.0	36.0
+207	crep	merge	from·	35	0	0	1	0	1	0	crep:merge:from·	0	41.0	40.0
+208	replace	merge	Ch	36	0	0	-31	0	-31	0	add:merge:Ch	0	40.0	36.0
+209	add	merge	p·	35	0	0	0	0	0	0	add:merge:lat	0	35.0	35.0
+211	crep	merge	condom	34	0	0	-8	0	-8	0	add:merge:gh	0	62.0	35.0
+225	crep	merge	also·	32	0	0	-11	0	-11	0	add:merge:dis	0	55.0	33.0
+232	add	merge	ter·	31	0	0	0	0	0	0	add:merge:por	0	31.0	31.0
+236	add	gap	e␣·	31	0	0	1	6	-5	18	add:merge:ake·	0	31.0	30.0
+245	crep	merge	but·	30	0	0	-14	0	-14	0	add:merge:et·	0	46.0	30.0
+252	crep	merge	ember·	28	0	0	-19	0	-19	0	add:merge:epis	0	37.0	28.0
+254	crep	merge	episod	28	0	0	0	0	0	0	add:merge:episod	0	56.0	28.0
+257	add	merge	ar·	28	0	0	0	0	0	0	add:merge:s·and·	0	28.0	28.0
+261	add	gap	wh␣e·	28	0	0	1	-20	21	-11	add:merge:ound·	0	28.0	27.0
+268	crep	merge	play	26	0	0	-22	0	-22	0	add:gap:@␣@	0	32.0	27.0
+269	add	gap	@␣@	27	0	0	1	-21	22	34	add:merge:str	0	27.0	26.0
+273	crep	merge	not·	26	0	0	-24	0	-24	0	add:merge:sp	0	28.0	26.0
+277	crep	merge	ew·	25	0	0	-22	0	-22	0	add:merge:Jo	0	30.0	26.0
+281	crep	merge	ation	25	0	0	7	0	7	0	crep:merge:has·	0	33.0	26.0
+282	crep	merge	has·	25	0	0	-27	0	-27	0	add:gap:i␣s·	0	29.0	28.0
+283	replace	merge	av	29	0	0	1	0	1	0	replace:merge:av	0	32.0	31.0
+284	add	gap	i␣s·	28	0	0	3	-20	23	-9	add:merge:.·↵·=·=·	0	28.0	25.0
+# action: n | Q̂ gap = estimated advantage over the next choice | A = true advantage (tokens of the final training encoding, > 0: the action was right) | share right | A_val (held-out)  [1276s]
+# add     gap    n   5  I    +2.6  frozen    1.2  Q̂gap    +1.4  F   +15.6  A   -13.0  A>0 0.20  A<0 0.80  A_val    +6.0
+# add     merge  n  11  I    +1.6  frozen    0.0  Q̂gap    +1.6  F    +1.6  A    +0.0  A>0 0.00  A<0 0.00  A_val    +0.0
+# crep    merge  n  28  I   -49.7  frozen    0.0  Q̂gap   +44.5  F   -49.7  A    +0.0  A>0 0.00  A<0 0.00  A_val    +0.0
+# replace merge  n   3  I  -130.0  frozen    0.0  Q̂gap    +7.0  F  -128.0  A    -2.0  A>0 0.00  A<0 0.33  A_val   +12.0

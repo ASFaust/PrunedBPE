@@ -1,0 +1,5 @@
+{"corpus": "pycode", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "all, refine", "val": 5.0732, "valnew": 5.2043, "secs": 8.9}
+{"corpus": "pycode", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "all x1.5, prune on all, refine", "val": 5.1067, "valnew": 5.2517, "secs": 88.2}
+{"corpus": "pycode", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "A x1.5, prune on B", "val": 5.0806, "valnew": 5.2692, "secs": 6.6, "prune_cost": 950}
+{"corpus": "pycode", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "A x1.5, prune on B, refine on all", "val": 5.1082, "valnew": 5.2786, "secs": 14.2, "replaces": 1287}
+{"corpus": "pycode", "vocab": 16384, "mb": 8.0, "seed": 1, "method": "all x1.5, prune on B (seen)", "val": 5.0166, "valnew": 5.1834, "secs": 29.6}
