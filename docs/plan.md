@@ -4,19 +4,39 @@ Goal: make PrunedBPE usable (clean API, fast training) and explore tokens beyond
 within one formulation ([framework.md](framework.md)): Polish-notation tokens, learned as an MDP
 with a least-estimated-cost policy.
 
-## Current state and next steps (2026-12-20, on the research server)
+## Current state and next steps (2026-12-21, on the research server)
 
-Done and on `master`: fast incremental engine with recycling, Python API, gap tokens (+ freeze
-cost), native multithreaded GPT-2 pretokenizer, visualization, structure-level prototypes, and
-the agreed framing in [framework.md](framework.md).
+**Where the tokenizer stands** (held-out bytes/token, higher = better; 32 MB samples):
+`Tokenizer.train(..., refine=True)` = merges + recycling + space rule + refinement under the
+shortest parse. Against standard word-bounded BPE at the same vocab: prose +15 / +26 / +33%,
+code +31 / +55 / +68% at 4096 / 16384 / 32768. Linear in corpus size (1.4 s and 60 MB of
+memory per MB at vocab 65536). All results below, newest near the end of the results block.
+
+**What worked** (in the order found): recycling (+0.3–3%), shortest-parse encoder (+3–4%),
+refinement (+0.3–0.5%, +0.8% with the space rule), space rule on prose (+2–3%).
+
+**What did not** (each measured, see its section): counters; gaps beyond about +1% on code
+(replay encoder only); the complete one-argument action set (fills, extensions, constituent
+replaces, removable arguments) at 64 KB; the fill-aware freeze cost; a position-consistency
+cost; exact add gains in refinement; overshoot + prune on the training text; chunk frequency;
+further edge conventions beyond the space; trials in refinement (work, too slow).
+
+**Open decisions for the user:**
+1. **Language-model comparison.** Bytes/token on merges is close to what these move sets give;
+   the open question is whether fewer tokens make a better model. Suggested next: a small LM on
+   one GPU, ours (`refine=True`) against standard BPE at equal vocab, compared in bits per byte.
+2. **Gaps.** No evidence at small scale that the complete action set helps, the freeze cost is
+   uncalibrated, and templates cannot use the shortest parse. Options: stop; or build a
+   shortest-derivation encoder with templates (large) to test them where merges are strong.
+3. **Token selection on unseen text** (+1% on unseen code projects, −0.2–0.5% prose): keep as
+   a script, or make it an option.
 
 Server setup: `venv/` is a uv-managed Python 3.12.3 (`uv venv --python 3.12.3 venv`). CPU caps
 work without systemd (`bench/run_limited.sh` pins with taskset; `threads=0` never means all
-cores). **The code corpus here differs from the original PC's**: it is a shuffle of the
-interpreter's stdlib files, and uv's 3.12.3 ships another file set than Ubuntu's. Prose
-reproduces exactly (merge: 1.988); code numbers from before the move (e.g. 2.081) are a
-different sample. Compare only within one run.
+cores). **The small code corpus (`code`) here differs from the original PC's**; the larger
+`pycode` corpus (`bench/prepare_pycode.py`) is pinned and reproducible.
 
+Earlier (2026-12-20): 
 In progress: **counters as learnable rules** (`R_n(x) = x … x`, n <= K), developed in the
 reference implementation `experiments/rules/rules.py` (Python, full recount per step, exact
 simulated replace; plain BPE matches the C++ engine exactly).

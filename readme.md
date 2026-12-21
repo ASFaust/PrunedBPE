@@ -25,8 +25,11 @@ C++ core (pybind11), Python API.
 |---|---|---|
 | add merge | library | stable; reproduces plain BPE exactly |
 | replace / remove (recycling) | library | stable, on by default |
-| add gap template, remove / replace templates | library (`gaps=True`) | experimental |
-| add counter, full action set with exact simulated replaces | `experiments/rules/` | research reference, small data |
+| shortest-segmentation encoder | library (`encode(..., shortest=True)`) | stable; the fewest tokens of the vocabulary, 3–4% fewer than replaying the merges |
+| refinement under the shortest parse | library (`refine=True`) | stable; replaces tokens while the shortest parse of the training text gets shorter |
+| space rule | library (`space_prefix`, on by default) | stable; the space between words belongs to the next word |
+| add gap template, remove / replace templates | library (`gaps=True`) | experimental; not combinable with the shortest parse |
+| counters, fills, the full one-argument action set with exact simulated replaces | `experiments/rules/` | research reference, small data |
 
 **Recycling** example: `th` is created early. Later almost every `th` is followed by `e`, so
 `th` is replaced by `the` and the few remaining `th` are spelled `t h` again. Plain BPE keeps
@@ -45,7 +48,7 @@ pip install -e ".[test,bench]" # development: tests, benchmarks
 ```python
 from prunedbpe import Tokenizer
 
-tok = Tokenizer.train("corpus.txt", vocab_size=8192, pretokenize="gpt2", verbose=True)
+tok = Tokenizer.train("corpus.txt", vocab_size=16384, refine=True)   # best bytes/token
 ids = tok.encode("def __init__(self):")
 text = tok.decode(ids)
 tok.save("tok.json")
@@ -54,7 +57,14 @@ tok = Tokenizer.load("tok.json")
 
 `train` takes paths, `str`/`bytes`, or an iterable of those (one document each; tokens never
 cross documents). Options:
-- `recycle=False`: only "add merge" actions, i.e. plain BPE.
+- `refine=True`: after training, improve the vocabulary under the shortest parse; the
+  tokenizer then encodes with the shortest segmentation by default. The setting with the best
+  bytes/token (needs a merge-only vocabulary: no `gaps`, no `pretokenize`).
+- `space_prefix` (default `"word"`): no token ends in a space that follows a word, so the space
+  belongs to the next word (` word`, never `word `); tokens still span words (` of the`).
+  Greedy merging alone always picks `word `. On prose the rule ends 2–3% shorter, on code
+  about 1% longer; `False` turns it off, `True` forbids every token ending in a space.
+- `recycle=False`: only "add merge" actions; with `space_prefix=False` this is plain BPE.
 - `pretokenize="gpt2"` (or your own regex): merges never cross word boundaries. Training then
   runs on the unique words weighted by count. The GPT-2 pattern runs in C++ (an exact,
   multithreaded reimplementation of the Python regex): 200 MB of text trains in under 3 s with
@@ -63,15 +73,36 @@ cross documents). Options:
   `pretokenize` yet.
 - `min_count`: a new token must cover at least this many occurrences (the current
   generalization term).
-- `max_bytes` / `chunk_bytes` / `seed`: train on a random sample. `threads`: pretokenization
-  threads (0 = all cores).
+- `max_bytes` / `chunk_bytes` / `seed`: train on a random sample. `threads`: 0 =
+  `$PRUNEDBPE_THREADS`, else the usable cores, at most 16.
 
-Encoding replays the training actions on the new text, so on the training text it reproduces
-exactly the training parse. `encode_batch` runs on several threads.
+By default encoding replays the training actions on the new text, so on the training text it
+reproduces exactly the training parse. With `refine=True` (or `encode(..., shortest=True)`) it
+is the shortest segmentation under the final vocabulary. `encode_batch` runs on several threads.
+
+Training time and memory grow linearly with the corpus: about 1.4 s and 60 MB per MB of text at
+vocab 65536 with `refine=True` (8 threads).
 
 ## Results
 
-Held-out **bytes per token**, higher = better, at equal vocab size. Code: Python 3.12 stdlib,
+Held-out **bytes per token**, higher = better, at equal vocab size.
+
+**Current state** (32 MB samples; prose = WikiText-103, code = 317 MB of Python from PyPI
+packages, `bench/prepare_pycode.py`; mean of 2 samples; `bench/standard.py`). The standard is
+byte-level BPE with GPT-2 word pretokenization, trained with HF `tokenizers` on the same sample.
+
+| | prose 4096 | 16384 | 32768 | code 4096 | 16384 | 32768 |
+|---|---|---|---|---|---|---|
+| standard (word-bounded BPE) | 3.562 | 4.444 | 4.742 | 2.990 | 3.384 | 3.520 |
+| plain BPE, tokens may span words | 3.820 | 5.234 | 5.947 | 3.749 | 5.011 | 5.634 |
+| + recycling | 3.864 | 5.244 | 5.950 | 3.829 | 5.096 | 5.708 |
+| + shortest parse and refinement (`refine=True`, `space_prefix=False`) | 3.984 | 5.439 | 6.175 | **3.977** | **5.302** | **5.946** |
+| + space rule (`refine=True`, the default rule) | **4.105** | **5.590** | **6.317** | 3.912 | 5.253 | 5.899 |
+
+Whether fewer tokens also make a better language model is not tested yet.
+
+**Earlier tables** (original development machine, other code corpus: Python 3.12 stdlib, 9.9 MB;
+replay encoder, no space rule). Code: Python 3.12 stdlib,
 9.9 MB. Prose: WikiText-103, first 32 MB. Reproduce with `bench/prepare_data.py` and
 `bench/compare.py`, run through `bench/run_limited.sh`.
 
@@ -142,15 +173,20 @@ python tools/visualize.py --load tok.json --lines snippet.py --layout matrix -o 
 
 ## Research status
 
-The next rule type is the **counter** (`R_n(x) = x … x`, a learned run-length token). It lives in
-the reference implementation `experiments/rules/rules.py`: the full action set (merges, gaps,
-counters; add and exact simulated replace), slow and for small data, and the future test oracle
-for the engine. Current state, results and next steps: [docs/plan.md](docs/plan.md).
+Merge-only tokenization is where the gains are so far (table above). Rules with an argument
+(gap templates, counters, and the complete action set around them: extensions, fills,
+replaces of constituents) are implemented in the reference `experiments/rules/rules.py` and
+measured with counterfactual rollouts; at small scale they do not beat merges with recycling,
+and their future-cost estimate is not calibrated. Every action with its exact and estimated
+cost: [docs/actions.md](docs/actions.md). Current state, results and next steps:
+[docs/plan.md](docs/plan.md).
 
 ## Documentation
 
 - [docs/framework.md](docs/framework.md): the model. Polish-notation tokens, learning as an MDP
   with a least-estimated-cost policy, the cost terms, the action space and how it is filtered.
+- [docs/actions.md](docs/actions.md): every action with its exact cost, its estimated future
+  cost, and where it is implemented.
 - [docs/algorithm.md](docs/algorithm.md): the C++ engine. Incremental exact counting, the
   decision rule, gap tokens, encoding by replaying the actions, file format.
 - [docs/plan.md](docs/plan.md): status, results, next steps.
