@@ -1,0 +1,7 @@
+# vocab 16384: rollouts on 2 MB with vocab 4288
+# rollout baseline 3.9121
+#   end b' ' +0.47%, start b'.' +0.17%, start b'=' +0.16%, start b'\n' +0.13%, start b'@' +0.01%, start b';' +0.00%
+# chose ban_end b' ': 3.9307
+#   start b'@' +0.00%, start b'=' +0.00%, start b';' +0.00%, start b':' +0.00%, start b'.' +0.00%, start b'-' +0.00%
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 16384, "method": "free", "ban_start": "", "ban_end": "", "val": 5.5986, "train_s": 34.0, "search_s": 0}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 16384, "method": "rollout bans", "ban_start": "", "ban_end": " ", "val": 5.5973, "train_s": 28.8, "search_s": 69.8}

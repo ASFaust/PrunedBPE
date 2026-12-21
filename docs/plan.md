@@ -341,6 +341,12 @@ Prose: "space never ends a token" chosen in 6 of 6 runs, the full gain of the ha
 Code: nothing chosen in 4 of 6 runs, `ban_end "i"` in 2 (+0.1%, noise level), so no loss. The
 search works on a fixed-size sample, so its time does not grow with the corpus.
 
+Follow-up (2026-12-21): the same search over the 14 most frequent bytes that are not letters
+or digits (newline, `. , _ ( ) = : - "` …), with the default space rule in force, 32 MB, vocab
+16384, 2 samples per corpus: no further convention. Best single candidates gain 0.0–0.2% in
+the rollout (below the 0.3% threshold) and nothing is chosen on code. The space between words
+is the only edge convention worth having on these corpora. Raw: `bench/results/convention/punct_*`.
+
 **Decision (user, 2026-12-20):** no rollout search in `Tokenizer.train`. The convention is the
 fixed rule "a space never ends a token" (`space_prefix=True`); the search stays an experiment
 script (it is a side pass, outside the per-step Q̂). The default is the variant that loses

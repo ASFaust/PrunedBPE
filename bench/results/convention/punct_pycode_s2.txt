@@ -1,0 +1,5 @@
+# vocab 16384: rollouts on 2 MB with vocab 4288
+# rollout baseline 3.5822
+#   end b'_' +0.12%, end b',' +0.05%, start b']' +0.03%, end b':' +0.02%, end b')' +0.01%, end b'-' +0.00%
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 16384, "method": "free", "ban_start": "", "ban_end": "", "val": 5.2363, "train_s": 30.4, "search_s": 0}
+{"corpus": "pycode", "mb": 32, "seed": 2, "vocab": 16384, "method": "rollout bans", "ban_start": "", "ban_end": "", "val": 5.2363, "train_s": 29.9, "search_s": 25.5}

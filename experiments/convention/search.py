@@ -27,16 +27,18 @@ def bpt(tok, texts):
     return sum(map(len, texts)) / sum(len(seg.encode(t)) // 4 for t in texts)
 
 
-def search(docs, probe, vocab, top, min_gain, threads, log):
+def search(docs, probe, vocab, top, min_gain, threads, log, punct=False, base=None):
     """Greedy forward selection of (side, byte) bans by rollout on docs, scored on probe."""
     freq = collections.Counter()
     for d in docs:
         freq.update(d)
-    cands = [(side, bytes([c])) for c, _ in freq.most_common(top) for side in ("ban_end", "ban_start")]
+    common = [c for c, _ in freq.most_common() if not punct or not (chr(c).isalnum() or c >= 128)][:top]
+    cands = [(side, bytes([c])) for c in common for side in ("ban_end", "ban_start")]
     chosen = {"ban_start": b"", "ban_end": b""}
+    base = base or {"space_prefix": False}
 
     def value(bans):
-        return bpt(Tokenizer.train(docs, vocab, recycle=False, threads=threads, space_prefix=False, **bans), probe)
+        return bpt(Tokenizer.train(docs, vocab, recycle=False, threads=threads, **base, **bans), probe)
 
     best = value(chosen)
     log(f"rollout baseline {best:.4f}")
@@ -69,6 +71,9 @@ def main():
     ap.add_argument("--rollout-vocab", type=int, default=0, help="0: vocab scaled by the sample size, at least 1024")
     ap.add_argument("--top", type=int, default=8, help="candidate bytes: the most frequent ones")
     ap.add_argument("--min-gain", type=float, default=0.003)
+    ap.add_argument("--punct", action="store_true", help="candidates: the most frequent bytes that are not letters or digits")
+    ap.add_argument("--space-prefix", default="off", choices=["off", "word", "strict"],
+                    help="space rule in force during the search and the final training")
     args = ap.parse_args()
     threads = int(os.environ.get("PRUNEDBPE_THREADS", "4"))
     train = (DATA / f"{args.corpus}_train.txt").read_bytes()
@@ -81,11 +86,12 @@ def main():
         rv = args.rollout_vocab or max(1024, int(256 + (vocab - 256) * (args.rollout_mb / args.mb) ** 0.5))
         t0 = time.perf_counter()
         log(f"vocab {vocab}: rollouts on {args.rollout_mb} MB with vocab {rv}")
-        bans = search(small, probe, rv, args.top, args.min_gain, threads, log)
+        base = {"space_prefix": {"off": False, "word": "word", "strict": True}[args.space_prefix]}
+        bans = search(small, probe, rv, args.top, args.min_gain, threads, log, args.punct, base)
         t_search = time.perf_counter() - t0
         for name, kw in (("free", {}), ("rollout bans", bans)):
             t0 = time.perf_counter()
-            tok = Tokenizer.train(docs, vocab, recycle=True, refine=True, threads=threads, space_prefix=False, **kw)
+            tok = Tokenizer.train(docs, vocab, recycle=True, refine=True, threads=threads, **base, **kw)
             print(json.dumps(dict(corpus=args.corpus, mb=args.mb, seed=args.seed, vocab=vocab, method=name,
                                   ban_start=kw.get("ban_start", b"").decode("latin1"),
                                   ban_end=kw.get("ban_end", b"").decode("latin1"),
