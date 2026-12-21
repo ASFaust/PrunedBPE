@@ -1,0 +1,7 @@
+{"data": "data/lm/prose_v16384", "name": "recycle_short", "layers": 8, "dim": 512, "heads": 8, "ctx": 512, "batch": 64, "epochs": 4, "steps": 4683, "lr": 0.0006, "dropout": 0.1, "seed": 1, "eval_every": 1000, "out": "bench/results/lm/results.jsonl", "params": 33854464, "train_tokens": 38367879, "bytes_per_token": {"train": 5.4659, "val": 5.552}}
+step 1000/4683  train loss 6.397 nats/token  val 1.6319 bits/byte (lower = better, first 200k tokens)  [160s]
+step 2000/4683  train loss 5.409 nats/token  val 1.3566 bits/byte (lower = better, first 200k tokens)  [322s]
+step 3000/4683  train loss 4.978 nats/token  val 1.2513 bits/byte (lower = better, first 200k tokens)  [484s]
+step 4000/4683  train loss 4.720 nats/token  val 1.2080 bits/byte (lower = better, first 200k tokens)  [646s]
+step 4683/4683  train loss 4.733 nats/token  val 1.1966 bits/byte (lower = better, first 200k tokens)  [756s]
+RESULT {"data": "data/lm/prose_v16384", "name": "recycle_short", "seed": 1, "steps": 4683, "epochs": 4.0, "params": 33854464, "layers": 8, "dim": 512, "ctx": 512, "secs": 756, "bits_per_byte": {"val": 1.1986}, "bits_per_token": {"val": 6.6546}}

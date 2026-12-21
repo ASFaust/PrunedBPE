@@ -1,0 +1,7 @@
+{"data": "data/lm/pycode_v16384", "name": "recycle_short", "layers": 8, "dim": 512, "heads": 8, "ctx": 512, "batch": 64, "epochs": 4, "steps": 4775, "lr": 0.0006, "dropout": 0.1, "seed": 1, "eval_every": 1000, "out": "bench/results/lm/results.jsonl", "params": 33854464, "train_tokens": 39119654, "bytes_per_token": {"train": 5.3609, "val": 5.2296, "valnew": 5.3512}}
+step 1000/4775  train loss 5.202 nats/token  val 1.3817 bits/byte (lower = better, first 200k tokens)  [162s]
+step 2000/4775  train loss 3.677 nats/token  val 0.9349 bits/byte (lower = better, first 200k tokens)  [323s]
+step 3000/4775  train loss 3.156 nats/token  val 0.8164 bits/byte (lower = better, first 200k tokens)  [485s]
+step 4000/4775  train loss 3.088 nats/token  val 0.7742 bits/byte (lower = better, first 200k tokens)  [646s]
+step 4775/4775  train loss 3.040 nats/token  val 0.7593 bits/byte (lower = better, first 200k tokens)  [772s]
+RESULT {"data": "data/lm/pycode_v16384", "name": "recycle_short", "seed": 1, "steps": 4775, "epochs": 4.0, "params": 33854464, "layers": 8, "dim": 512, "ctx": 512, "secs": 772, "bits_per_byte": {"val": 0.7694, "valnew": 0.8846}, "bits_per_token": {"val": 4.0237, "valnew": 4.7337}}

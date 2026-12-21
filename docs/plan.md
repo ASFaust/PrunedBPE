@@ -21,6 +21,32 @@ replaces, removable arguments) at 64 KB; the fill-aware freeze cost; a position-
 cost; exact add gains in refinement; overshoot + prune on the training text; chunk frequency;
 further edge conventions beyond the space; trials in refinement (work, too slow).
 
+**Language-model comparison (2026-12-21, first round): the standard tokenizer makes the better
+model.** `experiments/lm/` (`prepare.py`, `train.py`), results in `bench/results/lm/`. GPT with
+8 layers, width 512, context 512 tokens, 34M parameters; vocab 16384; 200 MB of text;
+tokenizers trained on a 32 MB sample; one seed. Held-out **bits per byte, lower = better**,
+relative to the standard in brackets. "Equal data" = 4 passes over the text (fewer steps for
+longer tokens); "equal compute" = the standard's number of steps.
+
+| tokenizer | prose bytes/token | prose bits/byte | code bytes/token | code bits/byte | code, unseen projects |
+|---|---|---|---|---|---|
+| standard: BPE inside GPT-2 words (HF) | 4.45 | **1.121** | 3.40 | **0.698** | **0.824** |
+| plain BPE, tokens span words | 5.23 | 1.247 (+11.3%) | 5.04 | 0.769 (+10.2%) | 0.886 (+7.5%) |
+| + recycling + space rule (replay) | 5.39 | 1.230 (+9.7%) | 5.03 | 0.764 (+9.5%) | 0.879 (+6.6%) |
+| the same vocabulary, shortest parse | 5.55 | 1.199 (+7.0%) | 5.23 | 0.769 (+10.3%) | 0.885 (+7.3%) |
+| + refinement (`refine=True`) | 5.59 | 1.210 (+8.0%) | 5.26 | 0.771 (+10.5%) | 0.884 (+7.3%) |
+| `refine=True`, equal compute | 5.59 | 1.174 (+4.7%) | 5.26 | 0.713 (+2.2%) | 0.836 (+1.4%) |
+
+- Fewer tokens do not give a better model here: the tokens are 26% / 55% longer, and harder to
+  predict by a little more than that.
+- **The loss comes with dropping word boundaries** (plain BPE across words is already +10–11%),
+  not from recycling, the space rule, the shortest parse or refinement: those are neutral on
+  code and recover a third of the loss on prose.
+- More steps help the long-token models more (equal compute closes 40% of the gap on prose, 80%
+  on code): their tokens are rarer and need more training. Whether the curves meet with longer
+  training or a larger model is open.
+- What the long tokens do give: 20–33% fewer steps for the same text, and more text per context.
+
 **Open decisions for the user:**
 1. **Language-model comparison.** Bytes/token on merges is close to what these move sets give;
    the open question is whether fewer tokens make a better model. Suggested next: a small LM on

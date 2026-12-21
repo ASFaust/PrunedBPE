@@ -1,0 +1,7 @@
+{"data": "data/lm/prose_v16384", "name": "plain", "layers": 8, "dim": 512, "heads": 8, "ctx": 512, "batch": 64, "epochs": 4, "steps": 4960, "lr": 0.0006, "dropout": 0.1, "seed": 1, "eval_every": 1000, "out": "bench/results/lm/results.jsonl", "params": 33854464, "train_tokens": 40634176, "bytes_per_token": {"train": 5.1611, "val": 5.2324}}
+step 1000/4960  train loss 6.628 nats/token  val 1.7948 bits/byte (lower = better, first 200k tokens)  [126s]
+step 2000/4960  train loss 5.507 nats/token  val 1.4831 bits/byte (lower = better, first 200k tokens)  [263s]
+step 3000/4960  train loss 4.977 nats/token  val 1.3235 bits/byte (lower = better, first 200k tokens)  [401s]
+step 4000/4960  train loss 4.768 nats/token  val 1.2638 bits/byte (lower = better, first 200k tokens)  [540s]
+step 4960/4960  train loss 4.690 nats/token  val 1.2415 bits/byte (lower = better, first 200k tokens)  [672s]
+RESULT {"data": "data/lm/prose_v16384", "name": "plain", "seed": 1, "steps": 4960, "epochs": 4.0, "params": 33854464, "layers": 8, "dim": 512, "ctx": 512, "secs": 672, "bits_per_byte": {"val": 1.247}, "bits_per_token": {"val": 6.5248}}

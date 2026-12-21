@@ -87,6 +87,7 @@ VARIANTS = {
     "plain": ours(recycle=False, space_prefix=False),             # plain BPE, tokens may span words
     "recycle": ours(),                                            # + recycling and space rule, replay encoder
     "recycle_short": ours(shortest=True),                         # the same vocabulary, shortest parse
+    "word_recycle": ours(pretokenize="gpt2", space_prefix=False),  # standard word boundaries + recycling
 }
 for name in args.variants:
     t0 = time.perf_counter()
