@@ -11,3 +11,5 @@
 {"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "all", "val": 6.3319, "train": 6.4129, "secs": 40.7}
 {"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "A x1.5, prune on B", "val": 6.3059, "secs": 37.8}
 {"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "A x1.5, prune on B, refine on all", "val": 6.3293, "train": 6.3532, "secs": 50.6, "replaces": 832}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "A x2.5, prune on B", "val": 6.2868, "secs": 100.5}
+{"corpus": "prose", "mb": 32, "seed": 2, "vocab": 32768, "method": "A x2.5, prune on B, refine on all", "val": 6.3154, "train": 6.3444, "secs": 114.4, "replaces": 861}

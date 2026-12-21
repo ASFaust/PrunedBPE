@@ -449,6 +449,27 @@ model predicts them about as well. (`tokenizers` 1.0 has no trainers any more: p
   better candidates. Held-out: prose unchanged (+0.0–0.1%), pycode +0.5–0.7%: a
   generalization effect, followed up below.
 
+### Result: selecting tokens on unseen text (`bench/generalize.py`, 32 MB, 3 samples)
+
+Train 1.5x the tokens on half A of the sample, prune to the vocab size under the shortest parse
+of half B (text the training did not see), refine on all of it. Held-out bytes/token
+(**higher = better**) relative to normal training on all of it. Raw: `bench/results/overshoot/`.
+
+| | 4096 | 16384 | 32768 |
+|---|---|---|---|
+| pycode, held-out files of the training projects | +0.2% | +0.2% | +0.1% |
+| pycode, unseen projects | +0.4% | +0.9% | +0.9% |
+| pycode, unseen projects, A and B from different projects | | +1.0% / +0.7% | +1.1% / +1.0% |
+| prose | −0.5% | −0.2% | 0.0% |
+| training text (pycode) | −0.4% | −1.9% | −3.8% |
+
+The gain on unseen projects is consistent (17 of 18 runs at the two larger sizes positive,
++0.2 to +1.3%) while the fit to the training text drops by 2–4%: tokens chosen on unseen text
+transfer better. It is small, limited to out-of-distribution code, and costs prose up to 0.5%.
+A and B from different projects is not better than alternating chunks; 2.5x overshoot is not
+better than 1.5x. Kept as `bench/generalize.py` (not in `Tokenizer.train`): a regulariser for
+one situation, not a general improvement.
+
 ### Direction (agreed 2026-12-20)
 
 Recycling is the only robust win so far; gaps are +1.5–2% at best (engine, vocab 4096) and a tie

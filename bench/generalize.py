@@ -25,6 +25,9 @@ ap.add_argument("--vocab", type=int, nargs="+", default=[4096, 16384, 32768])
 ap.add_argument("--mb", type=float, default=32)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--factors", type=float, nargs="+", default=[1.5, 2.5])
+ap.add_argument("--split", default="alternate", choices=["alternate", "position", "position-swap"],
+                help="A / B: alternating documents of one sample, or samples from the first / second half "
+                     "of the corpus file (pycode: different projects)")
 ap.add_argument("--same-text", action="store_true", help="also overshoot + prune on the training text itself (slow)")
 args = ap.parse_args()
 threads = int(os.environ.get("PRUNEDBPE_THREADS", "4"))
@@ -32,7 +35,15 @@ train = (DATA / f"{args.corpus}_train.txt").read_bytes()
 vals = {n: (DATA / f"{args.corpus}_{n}.txt").read_bytes()[: 2 << 20]
         for n in ("val", "valnew") if (DATA / f"{args.corpus}_{n}.txt").exists()}
 docs = sample_documents([train], int(args.mb * 2**20), 1 << 16, args.seed)
-A, B = docs[0::2], docs[1::2]
+if args.split == "alternate":
+    A, B = docs[0::2], docs[1::2]
+else:
+    h = len(train) // 2
+    A = sample_documents([train[:h]], int(args.mb * 2**19), 1 << 16, args.seed)
+    B = sample_documents([train[h:]], int(args.mb * 2**19), 1 << 16, args.seed)
+    if args.split == "position-swap":
+        A, B = B, A
+    docs = A + B
 nbytes = sum(map(len, docs))
 
 
@@ -48,7 +59,7 @@ def report(vocab, method, ops, t0, train_tokens=None, **kw):
 for vocab in args.vocab:
     t0 = time.perf_counter()
     tok = Tokenizer.train(docs, vocab, refine=True, threads=threads)
-    report(vocab, "all", tok.ops, t0, tok.meta["train_tokens"])
+    report(vocab, "all", tok.ops, t0, tok.meta["train_tokens"], split=args.split)
     for f in args.factors:
         big = 256 + int((vocab - 256) * f)
         if args.same_text:

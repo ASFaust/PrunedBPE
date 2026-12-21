@@ -1,0 +1,10 @@
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 16384, "method": "all", "val": 5.2592, "valnew": 5.4388, "train": 5.6781, "secs": 39.5, "split": "position"}
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 16384, "method": "A x1.25, prune on B", "val": 5.2166, "valnew": 5.4427, "secs": 24.1}
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 16384, "method": "A x1.25, prune on B, refine on all", "val": 5.2237, "valnew": 5.4475, "train": 5.5774, "secs": 35.1, "replaces": 220}
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 16384, "method": "A x1.5, prune on B", "val": 5.2348, "valnew": 5.4831, "secs": 59.4}
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 16384, "method": "A x1.5, prune on B, refine on all", "val": 5.2416, "valnew": 5.4841, "train": 5.5815, "secs": 71.6, "replaces": 212}
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 32768, "method": "all", "val": 5.8728, "valnew": 6.0103, "train": 6.6072, "secs": 47.6, "split": "position"}
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 32768, "method": "A x1.25, prune on B", "val": 5.8431, "valnew": 6.0073, "secs": 20.5}
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 32768, "method": "A x1.25, prune on B, refine on all", "val": 5.8616, "valnew": 6.026, "train": 6.3927, "secs": 41.5, "replaces": 822}
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 32768, "method": "A x1.5, prune on B", "val": 5.8948, "valnew": 6.0558, "secs": 57.1}
+{"corpus": "pycode", "mb": 32, "seed": 3, "vocab": 32768, "method": "A x1.5, prune on B, refine on all", "val": 5.9087, "valnew": 6.0633, "train": 6.3847, "secs": 80.4, "replaces": 662}
