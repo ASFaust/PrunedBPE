@@ -2,3 +2,6 @@ run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 142
 pycode: train 256 KB, val 256 KB, vocab 1024, sample 3, 32 chunks  (val bytes/token, higher = better)
 merge+rec                      val 2.647  train 3.032  live {'merge': 768}  adds 768 replaces 220 constituent replaces 0  [601s]
 merge+rec+gap                  val 2.645  train 3.040  live {'merge': 731, 'gap': 37}  adds 768 replaces 211 constituent replaces 0  [2017s]
+merge+rec+gap+ext+fill+nest+crep val 2.645  train 3.041  live {'merge': 731, 'gap': 37}  adds 768 replaces 32 constituent replaces 191  [2247s]
+merge+rec+gap+full             val 2.625  train 3.038  live {'merge': 699, 'gap': 39, 'fill': 27, 'ext': 3}  adds 768 replaces 26 constituent replaces 195  [2074s]
+    e␣t  ent  ·␣·  ect  """  est  "␣"  e·t  ext  ·in·  [␣]  block  ert  ·for·  ·a·  (␣,·  ",↵····"  ···  '␣'  [␣,·  (␣)  (␣.  typ  __␣__  _␣s  ",↵················"  [0]  ett  _␣_  ·or·  .␣.  [1]  ·␣s·  _␣s(  ("␣",·"  ,·␣,·  _␣s·=·  _␣:·  _␣.  _␣(  time  {␣}  .␣(  t␣.  ``␣``  d␣e·  b␣_  .␣s  2␣1  https://  contain  _␣·=·  ·*·  f␣_  ·for·␣·in·  p␣y  .␣al  ":·"  node␣to  ·-·  e␣th  {␣·  y␣l  (␣_  )·->·␣:↵········  Block  N␣_  ·|·  [␣]·=·

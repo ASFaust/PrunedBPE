@@ -2,3 +2,6 @@ run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 140
 pycode: train 256 KB, val 256 KB, vocab 1024, sample 1, 32 chunks  (val bytes/token, higher = better)
 merge+rec                      val 2.624  train 2.983  live {'merge': 768}  adds 768 replaces 235 constituent replaces 0  [619s]
 merge+rec+gap                  val 2.615  train 2.989  live {'merge': 736, 'gap': 32}  adds 768 replaces 220 constituent replaces 0  [2034s]
+merge+rec+gap+ext+fill+nest+crep val 2.615  train 2.989  live {'merge': 735, 'gap': 31, 'fill': 1, 'ext': 1}  adds 768 replaces 31 constituent replaces 197  [2234s]
+merge+rec+gap+full             val 2.613  train 2.986  live {'merge': 714, 'gap': 33, 'fill': 19, 'ext': 1, 'tfill': 1}  adds 768 replaces 29 constituent replaces 187  [2040s]
+    ·␣·  ·=·  "␣"  '␣'  """  self  ·in·  (␣,·  ·a·  (self,·  ',·'  ·#·  ·+·  ",·"  ···  (␣)  ':·'  ·or·  _␣_  [␣,·  ,·␣.  sum  for·␣·in·  ·|·  ,·␣=  ,·␣,·  ·-·  [␣]  ·=·␣.  (␣.  i␣c  result·=·␣.  s␣p  http  (␣_  t·␣·  ·*·  (␣=  {␣}  t␣.  _␣s  ("␣",·  def·test_sympy__␣s__  {␣:·  ·␣s·  _␣d_  _␣l  _␣(  ·␣e  e␣_  _␣t_  M␣C  invoke(  o␣(

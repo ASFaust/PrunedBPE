@@ -419,8 +419,12 @@ relative to merge+rec (**higher = better**), per sample and mean. Raw:
   (2.014 / 2.061 / 2.120 vs 2.014 / 2.060 / 2.122). With the old set a gap add was right in
   88–100% of forks (mean advantage +10 to +30 tokens), i.e. no hidden cost on these chunked
   samples; the earlier +883 came from contiguous samples.
-- The test bed is too small to decide whether the complete set matters; a 256 KB / vocab 1024
-  round is the next check.
+- **256 KB, vocab 1024, 32 chunks, 3 samples** (`bench/results/rules_ref_full_256k/`), relative
+  to merge+rec: old gap set −0.04% pycode (32–37 gaps) / −0.01% prose (1–6 gaps); complete set
+  without `ffreeze` +0.02% / −0.01% (0–1 fills, 0–3 extensions learned); with `ffreeze` −0.6%
+  / −0.8% (19–51 fills). Four times the data and twice the vocab change nothing: gaps are a tie
+  with merges + recycling in the reference, the new actions are hardly ever chosen, and
+  lowering the freeze cost so that they are makes the result worse.
 
 ### Result: are the estimated costs calibrated? Rollouts per action type (64 KB, vocab 512)
 

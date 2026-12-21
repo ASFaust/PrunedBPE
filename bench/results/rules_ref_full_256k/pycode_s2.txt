@@ -2,3 +2,6 @@ run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 141
 pycode: train 256 KB, val 256 KB, vocab 1024, sample 2, 32 chunks  (val bytes/token, higher = better)
 merge+rec                      val 2.464  train 2.942  live {'merge': 768}  adds 768 replaces 225 constituent replaces 0  [612s]
 merge+rec+gap                  val 2.471  train 2.949  live {'merge': 732, 'gap': 36}  adds 768 replaces 210 constituent replaces 0  [1978s]
+merge+rec+gap+ext+fill+nest+crep val 2.476  train 2.950  live {'merge': 730, 'gap': 35, 'ext': 3}  adds 768 replaces 21 constituent replaces 189  [2165s]
+merge+rec+gap+full             val 2.452  train 2.938  live {'merge': 703, 'gap': 36, 'fill': 26, 'ext': 3}  adds 768 replaces 33 constituent replaces 175  [1998s]
+    e␣t  ·␣·  ·=·  est  ·+·  ent  ect  ):↵········  ·in·  ·a·  nx.  """  )↵↵········  np.  ext  (␣,·  e·t  [␣]  ),↵········  '␣'  "␣"  _␣_  ·-·  ert  ,·␣,·  for·␣·in·  e_t  ·=·␣.  ,·2),↵········(  left  s␣(  ,·␣=  _␣s  .␣(  *uk_1␣·+·  Link  ",·capacity=  b␣il  _␣(  )↵········G.add_edge("␣",·"  [0]  h␣store  .␣.  *uk_␣·+·  ·␣s  *uk_␣·+·1  _␣es  t␣_  for·␣·in·range(  ,·␣="  y␣ic  g␣er  ···  _␣.  5␣·+·  ·:·  t␣e  s␣·  {␣"  ,·␣]  close  b␣a  .␣_  e␣(  (␣s

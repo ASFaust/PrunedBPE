@@ -2,3 +2,6 @@ run_limited: no systemd user scope; ulimit -v 8G, pinned to cores 145
 prose: train 256 KB, val 256 KB, vocab 1024, sample 3, 32 chunks  (val bytes/token, higher = better)
 merge+rec                      val 2.624  train 2.715  live {'merge': 768}  adds 768 replaces 126 constituent replaces 0  [631s]
 merge+rec+gap                  val 2.622  train 2.715  live {'merge': 762, 'gap': 6}  adds 768 replaces 125 constituent replaces 0  [2287s]
+merge+rec+gap+ext+fill+nest+crep val 2.622  train 2.715  live {'merge': 762, 'gap': 6}  adds 768 replaces 14 constituent replaces 112  [2291s]
+merge+rec+gap+full             val 2.593  train 2.677  live {'merge': 704, 'gap': 10, 'fill': 51, 'ext': 3}  adds 768 replaces 14 constituent replaces 108  [2139s]
+    ·␣·  e␣·  o␣·  a␣·  ·,·  ed·  ·.·  of·  er·  on·  al·  ·a·  es·  an·  ·"·  @-@·  en·  as·  e·,·  at·  ·)·  ·(·  or·  ar·  e·.·  ay·  ew·  et·  ·:·  am·  ow·  ·;·  ain·  ·'·  @,@·  e·a·  ad·  ·↵·  e·"·  ey·  el·  \xe2\x80\x93·␣·  ·=·  ·I·  em·  om·  e·␣·  c␣ed·  ·␣·,·  ot·  @.@·␣·  made·  201␣·,·  aw·  ood·  ·/·  Smyth·  more·  c␣f  ea·  re␣on  f␣m  op·  os·
