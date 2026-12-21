@@ -1,0 +1,13 @@
+run_limited: no systemd user scope; ulimit -v 48G, pinned to cores 148-155
+plain trained in 19s
+plain         train     40479016 tokens  5.181 bytes/token (higher = better)  [16s]
+plain         val         416223 tokens  5.039 bytes/token (higher = better)  [1s]
+plain         valnew      402649 tokens  5.208 bytes/token (higher = better)  [1s]
+recycle trained in 18s
+recycle       train     40574982 tokens  5.169 bytes/token (higher = better)  [18s]
+recycle       val         417151 tokens  5.027 bytes/token (higher = better)  [1s]
+recycle       valnew      407231 tokens  5.150 bytes/token (higher = better)  [1s]
+recycle_short trained in 19s
+recycle_short train     39119654 tokens  5.361 bytes/token (higher = better)  [5s]
+recycle_short val         401016 tokens  5.230 bytes/token (higher = better)  [0s]
+recycle_short valnew      391904 tokens  5.351 bytes/token (higher = better)  [0s]

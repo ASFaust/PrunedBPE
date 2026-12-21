@@ -20,7 +20,7 @@ import torch.nn.functional as F
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True)
-ap.add_argument("--name", required=True, help="standard | ours")
+ap.add_argument("--name", required=True, help="a variant from prepare.py, e.g. standard | ours")
 ap.add_argument("--layers", type=int, default=8)
 ap.add_argument("--dim", type=int, default=512)
 ap.add_argument("--heads", type=int, default=8)

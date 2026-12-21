@@ -27,6 +27,7 @@ ap.add_argument("--mb", type=float, default=128, help="training text for the lan
 ap.add_argument("--tok-mb", type=float, default=32, help="sample the tokenizers are trained on")
 ap.add_argument("--val-mb", type=float, default=2)
 ap.add_argument("--seed", type=int, default=1)
+ap.add_argument("--variants", nargs="+", default=["standard", "ours"])
 args = ap.parse_args()
 threads = int(os.environ.get("PRUNEDBPE_THREADS", "8"))
 os.environ.setdefault("RAYON_NUM_THREADS", str(threads))
@@ -56,24 +57,41 @@ for n in ("val", "valnew"):
 docs = sample_documents([texts["train"]], int(args.tok_mb * 2**20), 1 << 16, args.seed)
 meta = dict(corpus=args.corpus, vocab=args.vocab, bytes={n: len(t) for n, t in texts.items()}, tokens={})
 
-t0 = time.perf_counter()
-hf = HFTokenizer(models.BPE())
-hf.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False, use_regex=True)
-hf.train_from_iterator([d.decode("utf-8", "ignore") for d in docs],
-                       trainers.BpeTrainer(vocab_size=args.vocab, min_frequency=2, show_progress=False,
-                                           initial_alphabet=pre_tokenizers.ByteLevel.alphabet()))
-print(f"standard trained in {time.perf_counter() - t0:.0f}s", flush=True)
-t0 = time.perf_counter()
-ours = Tokenizer.train(docs, args.vocab, threads=threads, refine=True)
-print(f"ours trained in {time.perf_counter() - t0:.0f}s", flush=True)
-ours.save(out / "ours.json")
-hf.save(str(out / "standard.json"))
+mpath = out / "meta.json"
+if mpath.exists():  # add variants to an existing directory
+    old = json.loads(mpath.read_text())
+    assert old["bytes"] == meta["bytes"], "other text than the existing variants"
+    meta["tokens"] = old["tokens"]
 
-encoders = {
-    "standard": lambda cs: [e.ids for e in hf.encode_batch([c.decode() for c in cs])],
-    "ours": lambda cs: ours.encode_batch(cs, threads=threads),
+
+def standard():
+    hf = HFTokenizer(models.BPE())
+    hf.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False, use_regex=True)
+    hf.train_from_iterator([d.decode("utf-8", "ignore") for d in docs],
+                           trainers.BpeTrainer(vocab_size=args.vocab, min_frequency=2, show_progress=False,
+                                               initial_alphabet=pre_tokenizers.ByteLevel.alphabet()))
+    hf.save(str(out / "standard.json"))
+    return lambda cs: [e.ids for e in hf.encode_batch([c.decode() for c in cs])]
+
+
+def ours(shortest=None, **kw):
+    def make():
+        tok = Tokenizer.train(docs, args.vocab, threads=threads, **kw)
+        return lambda cs: tok.encode_batch(cs, threads=threads, shortest=shortest)
+    return make
+
+
+VARIANTS = {
+    "standard": standard,                                         # BPE inside GPT-2 words (HF)
+    "ours": ours(refine=True),                                    # recycling, space rule, shortest parse, refinement
+    "plain": ours(recycle=False, space_prefix=False),             # plain BPE, tokens may span words
+    "recycle": ours(),                                            # + recycling and space rule, replay encoder
+    "recycle_short": ours(shortest=True),                         # the same vocabulary, shortest parse
 }
-for name, enc in encoders.items():
+for name in args.variants:
+    t0 = time.perf_counter()
+    enc = VARIANTS[name]()
+    print(f"{name} trained in {time.perf_counter() - t0:.0f}s", flush=True)
     meta["tokens"][name] = {}
     for split, text in texts.items():
         t0 = time.perf_counter()
@@ -81,6 +99,6 @@ for name, enc in encoders.items():
         assert ids.max() < args.vocab <= 65536, ids.max()
         np.save(out / f"{name}_{split}.npy", ids.astype(np.uint16))
         meta["tokens"][name][split] = int(len(ids))
-        print(f"{name:9s} {split:7s} {len(ids):>10d} tokens  {len(text) / len(ids):.3f} bytes/token "
+        print(f"{name:13s} {split:7s} {len(ids):>10d} tokens  {len(text) / len(ids):.3f} bytes/token "
               f"(higher = better)  [{time.perf_counter() - t0:.0f}s]", flush=True)
 (out / "meta.json").write_text(json.dumps(meta, indent=1))
