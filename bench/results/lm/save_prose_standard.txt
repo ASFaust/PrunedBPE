@@ -1,0 +1,8 @@
+{"data": "data/lm/prose_v16384", "name": "standard", "layers": 8, "dim": 512, "heads": 8, "ctx": 512, "batch": 64, "epochs": 4, "steps": 5820, "lr": 0.0006, "dropout": 0.1, "seed": 1, "eval_every": 1000, "out": "", "save": "data/lm/models/prose_standard.pt", "params": 33854464, "train_tokens": 47681479, "bytes_per_token": {"train": 4.3983, "val": 4.4487}}
+step 1000/5820  train loss 4.557 nats/token  val 1.4273 bits/byte (lower = better, first 200k tokens)  [126s]
+step 2000/5820  train loss 3.990 nats/token  val 1.2433 bits/byte (lower = better, first 200k tokens)  [262s]
+step 3000/5820  train loss 3.809 nats/token  val 1.1805 bits/byte (lower = better, first 200k tokens)  [399s]
+step 4000/5820  train loss 3.729 nats/token  val 1.1406 bits/byte (lower = better, first 200k tokens)  [535s]
+step 5000/5820  train loss 3.580 nats/token  val 1.1195 bits/byte (lower = better, first 200k tokens)  [672s]
+step 5820/5820  train loss 3.505 nats/token  val 1.1108 bits/byte (lower = better, first 200k tokens)  [784s]
+RESULT {"data": "data/lm/prose_v16384", "name": "standard", "seed": 1, "steps": 5820, "epochs": 4.0, "params": 33854464, "layers": 8, "dim": 512, "ctx": 512, "secs": 784, "bits_per_byte": {"val": 1.1205}, "bits_per_token": {"val": 4.9848}}

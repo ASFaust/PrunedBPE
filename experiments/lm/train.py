@@ -15,8 +15,9 @@ from pathlib import Path
 
 import numpy as np
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
+
+from model import GPT
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", required=True)
@@ -33,6 +34,7 @@ ap.add_argument("--dropout", type=float, default=0.1)
 ap.add_argument("--seed", type=int, default=1)
 ap.add_argument("--eval-every", type=int, default=1000)
 ap.add_argument("--out", default="")
+ap.add_argument("--save", default="", help="write the trained model here (for sample.py)")
 args = ap.parse_args()
 
 torch.manual_seed(args.seed)
@@ -48,47 +50,7 @@ vals = {s: torch.from_numpy(np.load(data / f"{args.name}_{s}.npy").astype(np.int
 steps = args.steps or int(args.epochs * len(train) / (args.batch * args.ctx))
 
 
-class Block(nn.Module):
-    def __init__(self, d, h, p):
-        super().__init__()
-        self.h, self.p = h, p
-        self.n1, self.n2 = nn.LayerNorm(d), nn.LayerNorm(d)
-        self.qkv, self.proj = nn.Linear(d, 3 * d, bias=False), nn.Linear(d, d, bias=False)
-        self.mlp = nn.Sequential(nn.Linear(d, 4 * d), nn.GELU(), nn.Linear(4 * d, d), nn.Dropout(p))
-
-    def forward(self, x):
-        B, T, D = x.shape
-        q, k, v = self.qkv(self.n1(x)).view(B, T, 3, self.h, D // self.h).permute(2, 0, 3, 1, 4)
-        a = F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=self.p if self.training else 0.0)
-        x = x + F.dropout(self.proj(a.transpose(1, 2).reshape(B, T, D)), self.p, self.training)
-        return x + self.mlp(self.n2(x))
-
-
-class GPT(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.tok, self.pos = nn.Embedding(V, args.dim), nn.Embedding(args.ctx, args.dim)
-        self.blocks = nn.ModuleList(Block(args.dim, args.heads, args.dropout) for _ in range(args.layers))
-        self.norm = nn.LayerNorm(args.dim)
-        self.head = nn.Linear(args.dim, V, bias=False)
-        self.head.weight = self.tok.weight
-        self.apply(self._init)
-
-    @staticmethod
-    def _init(m):
-        if isinstance(m, (nn.Linear, nn.Embedding)):
-            nn.init.normal_(m.weight, std=0.02)
-            if getattr(m, "bias", None) is not None:
-                nn.init.zeros_(m.bias)
-
-    def forward(self, x):
-        h = F.dropout(self.tok(x) + self.pos(torch.arange(x.shape[1], device=x.device)), args.dropout, self.training)
-        for b in self.blocks:
-            h = b(h)
-        return self.head(self.norm(h))
-
-
-model = GPT().to(dev)
+model = GPT(V, args).to(dev)
 nparam = sum(p.numel() for p in model.parameters())
 decay = [p for p in model.parameters() if p.dim() >= 2]
 other = [p for p in model.parameters() if p.dim() < 2]
@@ -160,6 +122,8 @@ res = dict(data=str(data), name=args.name, seed=args.seed, steps=steps, epochs=r
            bits_per_token={})
 res["bits_per_token"] = {s: round(res["bits_per_byte"][s] * meta["bytes"][s] / meta["tokens"][args.name][s], 4) for s in vals}
 print("RESULT " + json.dumps(res), flush=True)
+if args.save:
+    torch.save(dict(state=model.state_dict(), args=vars(args), vocab=V), args.save)
 if args.out:
     with open(args.out, "a") as f:
         f.write(json.dumps(res) + "\n")

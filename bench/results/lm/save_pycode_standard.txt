@@ -1,0 +1,10 @@
+{"data": "data/lm/pycode_v16384", "name": "standard", "layers": 8, "dim": 512, "heads": 8, "ctx": 512, "batch": 64, "epochs": 4, "steps": 7060, "lr": 0.0006, "dropout": 0.1, "seed": 1, "eval_every": 1000, "out": "", "save": "data/lm/models/pycode_standard.pt", "params": 33854464, "train_tokens": 57841989, "bytes_per_token": {"train": 3.6257, "val": 3.3987, "valnew": 3.8623}}
+step 1000/7060  train loss 2.849 nats/token  val 1.0466 bits/byte (lower = better, first 200k tokens)  [159s]
+step 2000/7060  train loss 2.282 nats/token  val 0.7819 bits/byte (lower = better, first 200k tokens)  [319s]
+step 3000/7060  train loss 2.182 nats/token  val 0.7169 bits/byte (lower = better, first 200k tokens)  [479s]
+step 4000/7060  train loss 1.989 nats/token  val 0.6807 bits/byte (lower = better, first 200k tokens)  [639s]
+step 5000/7060  train loss 1.916 nats/token  val 0.6595 bits/byte (lower = better, first 200k tokens)  [799s]
+step 6000/7060  train loss 1.833 nats/token  val 0.6414 bits/byte (lower = better, first 200k tokens)  [959s]
+step 7000/7060  train loss 1.706 nats/token  val 0.6345 bits/byte (lower = better, first 200k tokens)  [1119s]
+step 7060/7060  train loss 1.897 nats/token  val 0.6334 bits/byte (lower = better, first 200k tokens)  [1129s]
+RESULT {"data": "data/lm/pycode_v16384", "name": "standard", "seed": 1, "steps": 7060, "epochs": 4.0, "params": 33854464, "layers": 8, "dim": 512, "ctx": 512, "secs": 1129, "bits_per_byte": {"val": 0.6974, "valnew": 0.8242}, "bits_per_token": {"val": 2.3703, "valnew": 3.1833}}
