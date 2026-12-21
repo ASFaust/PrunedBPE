@@ -1,0 +1,9 @@
+run_limited: no systemd user scope; ulimit -v 48G, pinned to cores 148-155
+standard trained in 2s
+ours trained in 38s
+standard  train     57841989 tokens  3.626 bytes/token (higher = better)  [31s]
+standard  val         617038 tokens  3.399 bytes/token (higher = better)  [1s]
+standard  valnew      542976 tokens  3.862 bytes/token (higher = better)  [0s]
+ours      train     38825953 tokens  5.401 bytes/token (higher = better)  [5s]
+ours      val         398685 tokens  5.260 bytes/token (higher = better)  [0s]
+ours      valnew      389111 tokens  5.390 bytes/token (higher = better)  [0s]
