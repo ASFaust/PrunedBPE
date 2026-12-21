@@ -1,0 +1,4 @@
+run_limited: no systemd user scope; ulimit -v 48G, pinned to cores 140-147
+word_recycle trained in 1s
+word_recycle  train     47170237 tokens  4.446 bytes/token (higher = better)  [5s]
+word_recycle  val         254295 tokens  4.500 bytes/token (higher = better)  [0s]

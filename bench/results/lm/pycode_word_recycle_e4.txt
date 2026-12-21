@@ -1,0 +1,10 @@
+{"data": "data/lm/pycode_v16384", "name": "word_recycle", "layers": 8, "dim": 512, "heads": 8, "ctx": 512, "batch": 64, "epochs": 4, "steps": 7034, "lr": 0.0006, "dropout": 0.1, "seed": 1, "eval_every": 1000, "out": "bench/results/lm/results.jsonl", "params": 33854464, "train_tokens": 57629041, "bytes_per_token": {"train": 3.6391, "val": 3.4092, "valnew": 3.8678}}
+step 1000/7034  train loss 3.100 nats/token  val 1.0723 bits/byte (lower = better, first 200k tokens)  [162s]
+step 2000/7034  train loss 2.355 nats/token  val 0.7883 bits/byte (lower = better, first 200k tokens)  [323s]
+step 3000/7034  train loss 2.158 nats/token  val 0.7313 bits/byte (lower = better, first 200k tokens)  [484s]
+step 4000/7034  train loss 1.836 nats/token  val 0.6812 bits/byte (lower = better, first 200k tokens)  [646s]
+step 5000/7034  train loss 1.839 nats/token  val 0.6575 bits/byte (lower = better, first 200k tokens)  [807s]
+step 6000/7034  train loss 1.815 nats/token  val 0.6417 bits/byte (lower = better, first 200k tokens)  [969s]
+step 7000/7034  train loss 1.773 nats/token  val 0.6329 bits/byte (lower = better, first 200k tokens)  [1130s]
+step 7034/7034  train loss 1.808 nats/token  val 0.6341 bits/byte (lower = better, first 200k tokens)  [1137s]
+RESULT {"data": "data/lm/pycode_v16384", "name": "word_recycle", "seed": 1, "steps": 7034, "epochs": 4.0, "params": 33854464, "layers": 8, "dim": 512, "ctx": 512, "secs": 1137, "bits_per_byte": {"val": 0.6959, "valnew": 0.8275}, "bits_per_token": {"val": 2.3725, "valnew": 3.2006}}

@@ -47,6 +47,22 @@ longer tokens); "equal compute" = the standard's number of steps.
   training or a larger model is open.
 - What the long tokens do give: 20–33% fewer steps for the same text, and more text per context.
 
+Second round (same setup, one seed):
+
+| | prose | code | code, unseen projects |
+|---|---|---|---|
+| standard, 3x the steps (12 passes) | **1.039** | **0.638** | **0.791** |
+| `refine=True`, the same steps (15 / 18 passes) | 1.068 (+2.8%) | 0.660 (+3.4%) | 0.799 (+1.1%) |
+| standard, 4 passes | 1.121 | 0.698 | 0.824 |
+| word boundaries + recycling (`pretokenize="gpt2"`), 4 passes | 1.118 (−0.3%) | 0.696 (−0.2%) | 0.828 (+0.4%) |
+
+- At equal compute the gap does not close with longer training: prose +4.7% → +2.8%, code
+  +2.2% → +3.4% (unseen projects +1.4% → +1.1%). Tokens spanning words stay 1–3% behind.
+- Recycling inside words is a tie with the standard (1% longer tokens on prose, same model).
+- **Conclusion so far: bytes/token is not a proxy for model quality.** Bits per byte hardly
+  depends on the tokenizer; tokens across words cost a few percent, and buy 20–35% fewer
+  tokens (compute per byte, text per context).
+
 **Open decisions for the user:**
 1. **Language-model comparison.** Bytes/token on merges is close to what these move sets give;
    the open question is whether fewer tokens make a better model. Suggested next: a small LM on

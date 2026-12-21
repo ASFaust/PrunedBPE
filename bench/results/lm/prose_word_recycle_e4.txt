@@ -1,0 +1,8 @@
+{"data": "data/lm/prose_v16384", "name": "word_recycle", "layers": 8, "dim": 512, "heads": 8, "ctx": 512, "batch": 64, "epochs": 4, "steps": 5758, "lr": 0.0006, "dropout": 0.1, "seed": 1, "eval_every": 1000, "out": "bench/results/lm/results.jsonl", "params": 33854464, "train_tokens": 47170237, "bytes_per_token": {"train": 4.4459, "val": 4.4997}}
+step 1000/5758  train loss 4.579 nats/token  val 1.4279 bits/byte (lower = better, first 200k tokens)  [161s]
+step 2000/5758  train loss 3.986 nats/token  val 1.2442 bits/byte (lower = better, first 200k tokens)  [323s]
+step 3000/5758  train loss 3.813 nats/token  val 1.1766 bits/byte (lower = better, first 200k tokens)  [484s]
+step 4000/5758  train loss 3.777 nats/token  val 1.1374 bits/byte (lower = better, first 200k tokens)  [646s]
+step 5000/5758  train loss 3.621 nats/token  val 1.1163 bits/byte (lower = better, first 200k tokens)  [807s]
+step 5758/5758  train loss 3.709 nats/token  val 1.1083 bits/byte (lower = better, first 200k tokens)  [930s]
+RESULT {"data": "data/lm/prose_v16384", "name": "word_recycle", "seed": 1, "steps": 5758, "epochs": 4.0, "params": 33854464, "layers": 8, "dim": 512, "ctx": 512, "secs": 930, "bits_per_byte": {"val": 1.1176}, "bits_per_token": {"val": 5.0289}}
